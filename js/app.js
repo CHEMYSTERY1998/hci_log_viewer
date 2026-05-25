@@ -10,6 +10,7 @@ import { exportJSON, exportCSV } from './exporter.js';
 var fileInput = document.getElementById('file-input');
 var uploadLabel = document.getElementById('upload-label');
 var dropZone = document.getElementById('drop-zone');
+var fileTabs = document.getElementById('file-tabs');
 var filterBar = document.getElementById('filter-bar');
 var tableContainer = document.getElementById('table-container');
 var exportControls = document.getElementById('export-controls');
@@ -18,16 +19,22 @@ var filterDirEl = document.getElementById('filter-direction');
 var filterSearchEl = document.getElementById('filter-search');
 var btnExportJson = document.getElementById('btn-export-json');
 var btnExportCsv = document.getElementById('btn-export-csv');
+var btnClearAll = document.getElementById('btn-clear-all');
 var detailPanel = document.getElementById('detail-panel');
+var tabSelectAll = document.getElementById('tab-select-all');
 
-// File handling
+// State
+var fileEntries = []; // { name, packets, selected }
+var globalIndex = 0;
+
+// File input
 fileInput.addEventListener('change', function(e) {
   if (e.target.files.length > 0) {
-    loadFile(e.target.files[0]);
+    loadMultipleFiles(Array.from(e.target.files));
   }
 });
 
-// Drag and drop on drop zone
+// Drag and drop
 dropZone.addEventListener('dragover', function(e) {
   e.preventDefault();
   dropZone.classList.add('drag-over');
@@ -41,11 +48,10 @@ dropZone.addEventListener('drop', function(e) {
   e.preventDefault();
   dropZone.classList.remove('drag-over');
   if (e.dataTransfer.files.length > 0) {
-    loadFile(e.dataTransfer.files[0]);
+    loadMultipleFiles(Array.from(e.dataTransfer.files));
   }
 });
 
-// Also allow drop on whole page when file is loaded
 document.body.addEventListener('dragover', function(e) {
   e.preventDefault();
 });
@@ -53,7 +59,7 @@ document.body.addEventListener('dragover', function(e) {
 document.body.addEventListener('drop', function(e) {
   e.preventDefault();
   if (e.dataTransfer.files.length > 0) {
-    loadFile(e.dataTransfer.files[0]);
+    loadMultipleFiles(Array.from(e.dataTransfer.files));
   }
 });
 
@@ -61,6 +67,16 @@ document.body.addEventListener('drop', function(e) {
 filterTypeEl.addEventListener('change', applyFilter);
 filterDirEl.addEventListener('change', applyFilter);
 filterSearchEl.addEventListener('input', debounce(applyFilter, 200));
+
+// "Select All" checkbox
+tabSelectAll.addEventListener('change', function() {
+  var checked = tabSelectAll.checked;
+  fileEntries.forEach(function(entry) {
+    entry.selected = checked;
+  });
+  renderFileTabs();
+  mergeAndRender();
+});
 
 // Export
 btnExportJson.addEventListener('click', function() {
@@ -71,6 +87,28 @@ btnExportCsv.addEventListener('click', function() {
   exportCSV(getFilteredPackets());
 });
 
+// Clear all files
+btnClearAll.addEventListener('click', function() {
+  fileEntries = [];
+  globalIndex = 0;
+  document.body.classList.remove('loaded');
+  dropZone.classList.remove('hidden');
+  fileTabs.classList.add('hidden');
+  filterBar.classList.add('hidden');
+  tableContainer.classList.add('hidden');
+  exportControls.classList.add('hidden');
+  detailPanel.classList.add('hidden');
+  document.body.classList.remove('detail-open');
+  uploadLabel.textContent = '选择日志文件';
+  filterTypeEl.value = '';
+  filterDirEl.value = '';
+  filterSearchEl.value = '';
+  var tabs = fileTabs.querySelectorAll('.file-tab-item');
+  tabs.forEach(function(el) { el.remove(); });
+  tabSelectAll.checked = true;
+  setPackets([]);
+});
+
 // Keyboard shortcuts
 document.addEventListener('keydown', function(e) {
   if (e.key === 'Escape') {
@@ -78,6 +116,15 @@ document.addEventListener('keydown', function(e) {
     document.body.classList.remove('detail-open');
   }
 });
+
+async function loadMultipleFiles(files) {
+  for (var i = 0; i < files.length; i++) {
+    await loadFile(files[i]);
+  }
+  updateUI();
+  renderFileTabs();
+  mergeAndRender();
+}
 
 async function loadFile(file) {
   var packets;
@@ -92,36 +139,106 @@ async function loadFile(file) {
       if (isHcidumpText(text)) {
         packets = parseHcidump(text);
       } else {
-        alert('无法识别的日志格式。请提供 BTSnoop 或 hcidump 格式的文件。');
+        alert('无法识别的日志格式: ' + file.name);
         return;
       }
     }
 
     // Decode all packets
-    packets.forEach(function(pkt) { decodePacket(pkt); });
+    packets.forEach(function(pkt) {
+      pkt.index = ++globalIndex;
+      pkt.fileName = file.name;
+      decodePacket(pkt);
+    });
 
-    // Update UI
-    uploadLabel.textContent = file.name;
-    document.body.classList.add('loaded');
-    dropZone.classList.add('hidden');
-    filterBar.classList.remove('hidden');
-    tableContainer.classList.remove('hidden');
-    exportControls.classList.remove('hidden');
-    detailPanel.classList.add('hidden');
-    document.body.classList.remove('detail-open');
-
-    // Reset filters
-    filterTypeEl.value = '';
-    filterDirEl.value = '';
-    filterSearchEl.value = '';
-
-    // Render
-    setPackets(packets);
+    fileEntries.push({
+      name: file.name,
+      packets: packets,
+      selected: true
+    });
 
   } catch (err) {
     console.error('解析文件失败:', err);
-    alert('解析文件失败: ' + err.message);
+    alert('解析文件失败 ' + file.name + ': ' + err.message);
   }
+}
+
+function updateUI() {
+  document.body.classList.add('loaded');
+  dropZone.classList.add('hidden');
+  fileTabs.classList.remove('hidden');
+  filterBar.classList.remove('hidden');
+  tableContainer.classList.remove('hidden');
+  exportControls.classList.remove('hidden');
+  detailPanel.classList.add('hidden');
+  document.body.classList.remove('detail-open');
+
+  // Update upload label
+  if (fileEntries.length === 1) {
+    uploadLabel.textContent = fileEntries[0].name;
+  } else {
+    uploadLabel.textContent = fileEntries.length + ' 个文件';
+  }
+
+  // Reset filters
+  filterTypeEl.value = '';
+  filterDirEl.value = '';
+  filterSearchEl.value = '';
+}
+
+function renderFileTabs() {
+  // Clear existing file tabs (keep the "all" tab)
+  var existingTabs = fileTabs.querySelectorAll('.file-tab-item');
+  existingTabs.forEach(function(el) { el.remove(); });
+
+  fileEntries.forEach(function(entry, idx) {
+    var label = document.createElement('label');
+    label.className = 'file-tab file-tab-item' + (entry.selected ? ' active' : '');
+
+    var cb = document.createElement('input');
+    cb.type = 'checkbox';
+    cb.checked = entry.selected;
+    cb.addEventListener('change', function() {
+      entry.selected = cb.checked;
+      label.classList.toggle('active', entry.selected);
+      syncSelectAll();
+      mergeAndRender();
+    });
+
+    var span = document.createElement('span');
+    span.textContent = entry.name;
+
+    var count = document.createElement('span');
+    count.className = 'pkt-count';
+    count.textContent = '(' + entry.packets.length + ')';
+
+    label.appendChild(cb);
+    label.appendChild(span);
+    label.appendChild(count);
+    fileTabs.appendChild(label);
+  });
+
+  syncSelectAll();
+}
+
+function syncSelectAll() {
+  if (fileEntries.length === 0) return;
+  var allSelected = fileEntries.every(function(e) { return e.selected; });
+  tabSelectAll.checked = allSelected;
+}
+
+function mergeAndRender() {
+  var merged = [];
+  fileEntries.forEach(function(entry) {
+    if (entry.selected) {
+      merged = merged.concat(entry.packets);
+    }
+  });
+
+  // Sort by global index to maintain order
+  merged.sort(function(a, b) { return a.index - b.index; });
+
+  setPackets(merged);
 }
 
 function debounce(fn, delay) {

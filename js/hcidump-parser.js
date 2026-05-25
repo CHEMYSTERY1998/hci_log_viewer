@@ -122,9 +122,22 @@ function finalizeRecord(record, firstTimestamp, idx) {
   const rawData = new Uint8Array(bytes);
   const rawHex = Array.from(rawData).map(function(b) { return b.toString(16).padStart(2, '0'); }).join(' ');
 
+  var absTime = '';
+  if (record.timestamp) {
+    var d = new Date(record.timestamp);
+    absTime = d.getFullYear() + '-' +
+      String(d.getMonth() + 1).padStart(2, '0') + '-' +
+      String(d.getDate()).padStart(2, '0') + ' ' +
+      String(d.getHours()).padStart(2, '0') + ':' +
+      String(d.getMinutes()).padStart(2, '0') + ':' +
+      String(d.getSeconds()).padStart(2, '0') + '.' +
+      String(d.getMilliseconds()).padStart(3, '0');
+  }
+
   return {
     index: idx,
     timestamp: record.timestamp || 0,
+    absTime: absTime,
     relativeTime: firstTimestamp && record.timestamp
       ? ((record.timestamp - firstTimestamp) / 1000).toFixed(3)
       : idx === 1 ? '0.000' : '...',

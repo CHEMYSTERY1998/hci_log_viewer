@@ -3,7 +3,7 @@
 const BTSNOOP_MAGIC = 0x6274736e6f6f7000n; // "btsnoop\0"
 const BTSNOOP_HEADER_SIZE = 16;
 const RECORD_HEADER_SIZE = 24;
-const BTSNOOP_EPOCH_US = 946684800000000n; // 2000-01-01 00:00:00 UTC in microseconds from Unix epoch
+const BTSNOOP_EPOCH_US = 62168256000000000n; // Microseconds from 0000-01-01 to 1970-01-01 (Unix epoch)
 
 const H4_TYPE_MAP = {
   1: 'Command',
@@ -49,9 +49,9 @@ export function parseBtsnoop(buffer) {
     const packetBytes = bytes.slice(offset, offset + includedLength);
     offset += includedLength;
 
-    // Decode timestamp (microseconds from 2000-01-01, big-endian 64-bit)
+    // Decode timestamp (microseconds since 0000-01-01, big-endian 64-bit)
     const timestampUs = (BigInt(timestampHigh) << 32n) | BigInt(timestampLow);
-    const unixUs = timestampUs + BTSNOOP_EPOCH_US;
+    const unixUs = timestampUs - BTSNOOP_EPOCH_US;
     const timestampMs = Number(unixUs / 1000n);
 
     if (firstTimestamp === null) firstTimestamp = timestampMs;
@@ -81,9 +81,19 @@ export function parseBtsnoop(buffer) {
 
     const rawHex = Array.from(hciData).map(b => b.toString(16).padStart(2, '0')).join(' ');
 
+    const date = new Date(timestampMs);
+    const absTime = date.getFullYear() + '-' +
+      String(date.getMonth() + 1).padStart(2, '0') + '-' +
+      String(date.getDate()).padStart(2, '0') + ' ' +
+      String(date.getHours()).padStart(2, '0') + ':' +
+      String(date.getMinutes()).padStart(2, '0') + ':' +
+      String(date.getSeconds()).padStart(2, '0') + '.' +
+      String(date.getMilliseconds()).padStart(3, '0');
+
     packets.push({
       index,
       timestamp: timestampMs,
+      absTime,
       relativeTime,
       type,
       direction,

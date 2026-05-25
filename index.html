@@ -11,17 +11,25 @@
     <h1>HCI Log Viewer</h1>
     <div id="file-controls">
       <label id="upload-label" for="file-input">选择日志文件</label>
-      <input type="file" id="file-input" accept=".log,.txt,.btsnoop">
+      <input type="file" id="file-input" accept=".log,.txt,.btsnoop" multiple>
     </div>
     <div id="export-controls" class="hidden">
       <button id="btn-export-json">导出 JSON</button>
       <button id="btn-export-csv">导出 CSV</button>
+      <button id="btn-clear-all">清除所有文件</button>
     </div>
   </header>
 
   <section id="drop-zone">
     <p>拖拽 HCI 日志文件到此处</p>
     <p class="hint">支持 BTSnoop (.log) 和 hcidump 文本格式</p>
+  </section>
+
+  <section id="file-tabs" class="hidden">
+    <label class="file-tab file-tab-all">
+      <input type="checkbox" id="tab-select-all" checked>
+      <span>全部</span>
+    </label>
   </section>
 
   <section id="filter-bar" class="hidden">
@@ -37,7 +45,7 @@
       <option value="Send">Send</option>
       <option value="Receive">Receive</option>
     </select>
-    <input type="text" id="filter-search" placeholder="搜索 Opcode / 事件名 / Hex 数据...">
+    <input type="text" id="filter-search" placeholder="搜索 (支持正则，自动忽略空格)...">
     <span id="packet-count"></span>
   </section>
 
@@ -47,6 +55,7 @@
         <tr>
           <th class="col-index">#</th>
           <th class="col-time">时间</th>
+          <th class="col-abs-time">绝对时间</th>
           <th class="col-type">类型</th>
           <th class="col-dir">方向</th>
           <th class="col-len">长度</th>

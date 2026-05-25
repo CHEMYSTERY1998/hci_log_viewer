@@ -1,0 +1,66 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>HCI Log Viewer</title>
+  <link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+  <header id="toolbar">
+    <h1>HCI Log Viewer</h1>
+    <div id="file-controls">
+      <label id="upload-label" for="file-input">选择日志文件</label>
+      <input type="file" id="file-input" accept=".log,.txt,.btsnoop">
+    </div>
+    <div id="export-controls" class="hidden">
+      <button id="btn-export-json">导出 JSON</button>
+      <button id="btn-export-csv">导出 CSV</button>
+    </div>
+  </header>
+
+  <section id="drop-zone">
+    <p>拖拽 HCI 日志文件到此处</p>
+    <p class="hint">支持 BTSnoop (.log) 和 hcidump 文本格式</p>
+  </section>
+
+  <section id="filter-bar" class="hidden">
+    <select id="filter-type">
+      <option value="">所有类型</option>
+      <option value="Command">Command</option>
+      <option value="Event">Event</option>
+      <option value="ACL">ACL</option>
+      <option value="SCO">SCO</option>
+    </select>
+    <select id="filter-direction">
+      <option value="">所有方向</option>
+      <option value="Send">Send</option>
+      <option value="Receive">Receive</option>
+    </select>
+    <input type="text" id="filter-search" placeholder="搜索 Opcode / 事件名 / Hex 数据...">
+    <span id="packet-count"></span>
+  </section>
+
+  <section id="table-container" class="hidden">
+    <table id="packet-table">
+      <thead>
+        <tr>
+          <th class="col-index">#</th>
+          <th class="col-time">时间</th>
+          <th class="col-type">类型</th>
+          <th class="col-dir">方向</th>
+          <th class="col-len">长度</th>
+          <th class="col-summary">摘要</th>
+        </tr>
+      </thead>
+      <tbody id="packet-tbody"></tbody>
+    </table>
+  </section>
+
+  <section id="detail-panel" class="hidden">
+    <div id="detail-content"></div>
+  </section>
+
+  <script type="module" src="js/app.js"></script>
+</body>
+</html>

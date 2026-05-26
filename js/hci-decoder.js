@@ -61,7 +61,7 @@ const HCI_COMMANDS = {
   '2030': 'LE_Set_Extended_Scan_Parameters',
   '2031': 'LE_Set_Extended_Scan_Enable',
   '2032': 'LE_Extended_Create_Connection',
-  '2037': 'LE_Read_PHY', '2038': 'LE_Set_Default_PHY', '2039': 'LE_Set_PHY',
+  '2037': 'LE_Read_PHY', '2038': 'LE_Set_Extended_Scan_Response_Data', '2039': 'LE_Set_PHY',
   '2042': 'LE_Set_Privacy_Mode',
   '204D': 'LE_Add_Device_To_Resolving_List',
   '204F': 'LE_Clear_Resolving_List',
@@ -426,6 +426,28 @@ function decodeCommand(data) {
         fields.push(field('Connection Handle', fmtHandle(params, 0), params.slice(0, 2)));
         fields.push(field('Tx Octets', (params[2] | (params[3] << 8)), params.slice(2, 4)));
         fields.push(field('Tx Time', (params[4] | (params[5] << 8)), params.slice(4, 6)));
+      }
+      break;
+
+    case '2038': // LE_Set_Extended_Scan_Response_Data
+      if (params.length >= 4) {
+        const advHandle = params[0];
+        const operation = params[1];
+        const fragPref = params[2];
+        const dataLen = params[3];
+        const operationNames = ['Intermediate Fragment', 'First Fragment', 'Last Fragment', 'Complete Data'];
+        const fragPrefNames = ['Should Not Fragment', 'May Fragment'];
+
+        fields.push(field('Advertising Handle', advHandle, params.slice(0, 1)));
+        fields.push(field('Operation', (operationNames[operation] || 'Reserved (' + operation + ')'), params.slice(1, 2)));
+        fields.push(field('Fragment Preference', (fragPrefNames[fragPref] || 'Reserved (' + fragPref + ')'), params.slice(2, 3)));
+        fields.push(field('Scan Response Data Length', dataLen, params.slice(3, 4)));
+
+        if (params.length > 4 && dataLen > 0) {
+          const scanRspData = params.slice(4, 4 + dataLen);
+          fields.push(field('Scan Response Data', fmtHex(scanRspData), scanRspData));
+          parseADStructures(scanRspData, fields);
+        }
       }
       break;
 

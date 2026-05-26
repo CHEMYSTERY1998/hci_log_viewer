@@ -2,17 +2,31 @@
 
 export function exportJSON(packets) {
   const data = packets.map(function(pkt) {
+    const d = pkt.decoded || {};
+    const fields = (d.fields || []).map(function(f) {
+      const obj = { name: f.name.trim(), value: f.value };
+      if (f.raw) obj.raw = f.raw;
+      return obj;
+    });
+
     return {
       index: pkt.index,
-      time: pkt.relativeTime,
+      absTime: pkt.absTime || '',
+      relativeTime: pkt.relativeTime,
       type: pkt.type,
       direction: pkt.direction,
       length: pkt.length,
       summary: pkt.summary,
+      fileName: pkt.fileName || '',
       decoded: {
-        name: pkt.decoded.name,
-        parameters: pkt.decoded.parameters,
-        rawHex: pkt.decoded.rawHex
+        name: d.name || '',
+        opcode: d.opcode !== undefined ? '0x' + d.opcode.toString(16).padStart(4, '0') : undefined,
+        ogf: d.ogf,
+        ocf: d.ocf !== undefined ? '0x' + d.ocf.toString(16).padStart(4, '0') : undefined,
+        eventCode: d.eventCode !== undefined ? '0x' + d.eventCode.toString(16).padStart(2, '0') : undefined,
+        parameters: d.parameters || {},
+        fields: fields,
+        rawHex: d.rawHex || ''
       }
     };
   });
@@ -22,16 +36,22 @@ export function exportJSON(packets) {
 }
 
 export function exportCSV(packets) {
-  var headers = ['Index', 'Time', 'Type', 'Direction', 'Length', 'Summary', 'Raw Hex'];
+  var headers = ['Index', 'Absolute Time', 'Time', 'Type', 'Direction', 'Length', 'Summary', 'Opcode', 'Address', 'Handle', 'Raw Hex'];
   var rows = packets.map(function(pkt) {
+    const d = pkt.decoded || {};
+    const params = d.parameters || {};
     return [
       pkt.index,
+      pkt.absTime || '',
       pkt.relativeTime,
       pkt.type,
       pkt.direction,
       pkt.length,
       '"' + pkt.summary.replace(/"/g, '""') + '"',
-      '"' + pkt.decoded.rawHex + '"'
+      d.opcode !== undefined ? '0x' + d.opcode.toString(16).padStart(4, '0') : '',
+      params['BD_ADDR'] || params['Peer Address'] || '',
+      params['Connection Handle'] || '',
+      '"' + (d.rawHex || '') + '"'
     ];
   });
 

@@ -464,6 +464,7 @@ function decodeEvent(data) {
     field('Parameter Total Length', paramLen, data.slice(1, 2)),
   ];
   const parameters = {};
+  const result = { name, eventCode, fields, parameters };
 
   switch (eventCode) {
     case 0x02: // Inquiry Result
@@ -543,6 +544,9 @@ function decodeEvent(data) {
         const cmdName = HCI_COMMANDS[cmdKey] || 'Unknown';
         fields.push(field('Command Opcode', '0x' + opcode.toString(16).toUpperCase().padStart(4, '0') + ' (' + cmdName + ')', params.slice(1, 3)));
         fields.push(field('Return Parameters / Status', fmtStatus(params[3]), params.slice(3, 4)));
+        result.opcode = opcode;
+        result.ogf = ogf;
+        result.ocf = ocf;
 
         // Decode known return parameters
         if (cmdKey === '1009' && params.length >= 10) { // Read BD_ADDR
@@ -567,9 +571,14 @@ function decodeEvent(data) {
         fields.push(field('Status', fmtStatus(params[0]), params.slice(0, 1)));
         fields.push(field('Num HCI Command Packets', params[1], params.slice(1, 2)));
         const opcode = params[2] | (params[3] << 8);
+        const ogf = (opcode >> 10) & 0x3f;
+        const ocf = opcode & 0x3ff;
         const cmdKey = opcode.toString(16).toUpperCase().padStart(4, '0');
         const cmdName = HCI_COMMANDS[cmdKey] || 'Unknown';
         fields.push(field('Command Opcode', '0x' + opcode.toString(16).toUpperCase().padStart(4, '0') + ' (' + cmdName + ')', params.slice(2, 4)));
+        result.opcode = opcode;
+        result.ogf = ogf;
+        result.ocf = ocf;
       }
       break;
 
@@ -613,7 +622,7 @@ function decodeEvent(data) {
       break;
   }
 
-  return { name, eventCode, fields, parameters };
+  return result;
 }
 
 // ── LE Meta Event decoder ──
@@ -1173,28 +1182,63 @@ function decodeAPCF(params, fields, parameters) {
         const action = sp[0];
         fields.push(field('APCF Action', APCF_ACTIONS[action] || 'Unknown (' + action + ')', sp.slice(0, 1)));
         fields.push(field('APCF Filter Index', sp[1], sp.slice(1, 2)));
-        if (action !== 0x02 && sp.length >= 4) { // Not Clear
-          const uuidLen = sp.length - 3;
-          let uuidHex, maskHex;
-          const halfLen = Math.floor(uuidLen / 2);
-          uuidHex = fmtHex(sp.slice(2, 2 + halfLen));
-          maskHex = fmtHex(sp.slice(2 + halfLen, 2 + halfLen * 2));
+        if (action !== 0x02 && sp.length > 2) { // Not Clear
+          const dataLen = sp.length - 2;
+          const halfLen = Math.floor(dataLen / 2);
+          const uuidBytes = sp.slice(2, 2 + halfLen);
+          const maskBytes = sp.slice(2 + halfLen, 2 + halfLen * 2);
           const uuidType = halfLen === 2 ? '16-bit' : halfLen === 4 ? '32-bit' : '128-bit';
-          fields.push(field('APCF UUID (' + uuidType + ')', uuidHex, sp.slice(2, 2 + halfLen)));
-          fields.push(field('APCF UUID Mask (' + uuidType + ')', maskHex, sp.slice(2 + halfLen, 2 + halfLen * 2)));
+          const label = subOpcode === 0x03 ? 'APCF UUID' : 'APCF Solicitation UUID';
+          fields.push(field(label + ' (' + uuidType + ')', fmtHex(uuidBytes), uuidBytes));
+          fields.push(field(label + ' Mask (' + uuidType + ')', fmtHex(maskBytes), maskBytes));
         }
       }
       break;
 
     case 0x05: // Local Name
+      if (sp.length >= 2) {
+        const action = sp[0];
+        fields.push(field('APCF Action', APCF_ACTIONS[action] || 'Unknown (' + action + ')', sp.slice(0, 1)));
+        fields.push(field('APCF Filter Index', sp[1], sp.slice(1, 2)));
+        if (action !== 0x02 && sp.length > 2) { // Not Clear
+          const dataLen = sp.length - 2;
+          const halfLen = Math.floor(dataLen / 2);
+          const dataBytes = sp.slice(2, 2 + halfLen);
+          const maskBytes = sp.slice(2 + halfLen, 2 + halfLen * 2);
+          fields.push(field('APCF_LocName_Data', fmtHex(dataBytes), dataBytes));
+          fields.push(field('APCF_LocName_Mask', fmtHex(maskBytes), maskBytes));
+        }
+      }
+      break;
+
     case 0x06: // Manufacturer Data
+      if (sp.length >= 2) {
+        const action = sp[0];
+        fields.push(field('APCF Action', APCF_ACTIONS[action] || 'Unknown (' + action + ')', sp.slice(0, 1)));
+        fields.push(field('APCF Filter Index', sp[1], sp.slice(1, 2)));
+        if (action !== 0x02 && sp.length > 2) { // Not Clear
+          const dataLen = sp.length - 2;
+          const halfLen = Math.floor(dataLen / 2);
+          const dataBytes = sp.slice(2, 2 + halfLen);
+          const maskBytes = sp.slice(2 + halfLen, 2 + halfLen * 2);
+          fields.push(field('APCF_Manu_Data', fmtHex(dataBytes), dataBytes));
+          fields.push(field('APCF_Manu_Data_Mask', fmtHex(maskBytes), maskBytes));
+        }
+      }
+      break;
+
     case 0x07: // Service Data
       if (sp.length >= 2) {
         const action = sp[0];
         fields.push(field('APCF Action', APCF_ACTIONS[action] || 'Unknown (' + action + ')', sp.slice(0, 1)));
         fields.push(field('APCF Filter Index', sp[1], sp.slice(1, 2)));
         if (action !== 0x02 && sp.length > 2) { // Not Clear
-          fields.push(field('APCF Data', fmtHex(sp.slice(2)), sp.slice(2)));
+          const dataLen = sp.length - 2;
+          const halfLen = Math.floor(dataLen / 2);
+          const dataBytes = sp.slice(2, 2 + halfLen);
+          const maskBytes = sp.slice(2 + halfLen, 2 + halfLen * 2);
+          fields.push(field('APCF_AD_DATA', fmtHex(dataBytes), dataBytes));
+          fields.push(field('APCF_AD_DATA_MASK', fmtHex(maskBytes), maskBytes));
         }
       }
       break;

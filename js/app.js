@@ -28,6 +28,7 @@ var tabSelectAll = document.getElementById('tab-select-all');
 var fileEntries = []; // { id, name, packets, selected }
 var globalIndex = 0;
 var fileSeq = 0;
+var pendingFiles = new Set(); // track names being loaded (sync dedup)
 
 // File input
 fileInput.addEventListener('change', function(e) {
@@ -48,6 +49,7 @@ dropZone.addEventListener('dragleave', function() {
 
 dropZone.addEventListener('drop', function(e) {
   e.preventDefault();
+  e.stopPropagation();
   dropZone.classList.remove('drag-over');
   if (e.dataTransfer.files.length > 0) {
     loadMultipleFiles(Array.from(e.dataTransfer.files));
@@ -130,10 +132,15 @@ async function loadMultipleFiles(files) {
 }
 
 async function loadFile(file) {
-  // Skip if file with same name already loaded
+  // Skip if file with same name already loaded or currently loading
   if (fileEntries.some(function(e) { return e.name === file.name; })) return;
+  if (pendingFiles.has(file.name)) return;
+  pendingFiles.add(file.name);
 
   var packets;
+
+  try {
+    var buffer = await file.arrayBuffer();
 
     if (isBtsnoopFile(buffer)) {
       packets = parseBtsnoop(buffer);
@@ -142,6 +149,7 @@ async function loadFile(file) {
       if (isHcidumpText(text)) {
         packets = parseHcidump(text);
       } else {
+        pendingFiles.delete(file.name);
         alert('无法识别的日志格式: ' + file.name);
         return;
       }
@@ -164,6 +172,8 @@ async function loadFile(file) {
   } catch (err) {
     console.error('解析文件失败:', err);
     alert('解析文件失败 ' + file.name + ': ' + err.message);
+  } finally {
+    pendingFiles.delete(file.name);
   }
 }
 

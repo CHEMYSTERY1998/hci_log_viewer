@@ -91,7 +91,7 @@ describe('exportJSON output structure', () => {
     const data = JSON.parse(capturedJson);
     expect(data).toHaveLength(1);
     expect(data[0].index).toBe(5);
-    expect(data[0].time).toBe('1.234567');
+    expect(data[0].relativeTime).toBe('1.234567');
     expect(data[0].type).toBe('Event');
     expect(data[0].direction).toBe('Receive');
     expect(data[0].summary).toBe('Command_Complete');
@@ -126,6 +126,6 @@ describe('exportCSV output format', () => {
     exportCSV(packets);
 
     const firstLine = capturedCsv.split('\n')[0];
-    expect(firstLine).toBe('Index,Time,Type,Direction,Length,Summary,Raw Hex');
+    expect(firstLine).toBe('Index,Absolute Time,Time,Type,Direction,Length,Summary,Opcode,Address,Handle,Raw Hex');
   });
 });

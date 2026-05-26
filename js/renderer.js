@@ -403,14 +403,9 @@ export function applyFilter() {
     0xFC90,                   // LE_Write_SCAN_Parameters_Extended
     0xFD57,                   // LE_APCF_Command
   ];
-  // Advertise opcodes: standard + extended + vendor
+  // Advertise opcodes: LE_Set_Extended_Advertising_Data
   const ADV_OPCODES = [
-    0x2005, 0x2006, 0x2007, 0x2008, 0x2009, // Parameters, Tx_Power, Data, Scan_Response, Enable
-    0x2020, 0x2021, 0x2023, 0x2025,         // Extended: Random_Addr, Parameters, Scan_Response, Enable
-    0xFC5B,                   // LE_Set_Advertising_Parameters_Dual
-    0xFC5D,                   // LE_Write_ADVERTISING_Parameters_Extended
-    0xFC75, 0xFC76,           // LE_Write/Read_Extended_Advertising_Parameters
-    0xFCA7,                   // LE_Set_Advertising_Parameters_Extended
+    0x2037,
   ];
 
   let actionOpcodes = null;

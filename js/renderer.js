@@ -409,14 +409,19 @@ export function applyFilter() {
   ];
 
   let actionOpcodes = null;
+  let actionSubevent = null;
   if (actionVal === 'scan-all') actionOpcodes = SCAN_OPCODES;
   else if (actionVal === 'adv-all') actionOpcodes = ADV_OPCODES;
+  else if (actionVal === 'adv-report') actionSubevent = 0x0D;
 
   filteredPackets = allPackets.filter(function(pkt) {
     if (typeVal && pkt.type !== typeVal) return false;
     if (dirVal && pkt.direction !== dirVal) return false;
     if (actionOpcodes !== null) {
       if (!actionOpcodes.includes(pkt.decoded.opcode)) return false;
+    }
+    if (actionSubevent !== null) {
+      if (pkt.decoded.subeventCode !== actionSubevent) return false;
     }
     if (currentRegex) {
       const haystack = stripSpaces(

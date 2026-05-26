@@ -639,7 +639,11 @@ function decodeEvent(data) {
 
     case 0x3C: // LE Meta
     case 0x3E:
+      result.subeventCode = params.length >= 1 ? params[0] : undefined;
       decodeLEMetaEvent(params, fields, parameters);
+      if (params.length >= 1 && LE_META_SUBEVENTS[params[0]]) {
+        result.name = LE_META_SUBEVENTS[params[0]];
+      }
       break;
 
     default:

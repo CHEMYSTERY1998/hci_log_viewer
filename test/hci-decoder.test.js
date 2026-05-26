@@ -204,7 +204,8 @@ describe('LE Meta Event decoding', () => {
     const pkt = makePacket('Event', data);
     decodePacket(pkt);
 
-    expect(pkt.decoded.name).toBe('LE_Meta');
+    expect(pkt.decoded.name).toBe('LE_Connection_Complete');
+    expect(pkt.decoded.subeventCode).toBe(0x01);
     const fields = pkt.decoded.fields;
     expect(fields.find(f => f.name === 'Subevent Code')).toBeDefined();
     expect(fields.find(f => f.value && typeof f.value === 'string' && f.value.includes('LE_Connection_Complete'))).toBeDefined();
@@ -227,7 +228,8 @@ describe('LE Meta Event decoding', () => {
     const pkt = makePacket('Event', data);
     decodePacket(pkt);
 
-    expect(pkt.decoded.name).toBe('LE_Meta');
+    expect(pkt.decoded.name).toBe('LE_Advertising_Report');
+    expect(pkt.decoded.subeventCode).toBe(0x02);
     const fields = pkt.decoded.fields;
     expect(fields.find(f => f.name.includes('Peer Address'))).toBeDefined();
     expect(fields.find(f => f.name.includes('RSSI'))).toBeDefined();

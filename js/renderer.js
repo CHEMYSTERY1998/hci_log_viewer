@@ -17,6 +17,7 @@ const tableBody = document.getElementById('packet-tbody');
 const tableHead = document.getElementById('packet-thead');
 const detailPanel = document.getElementById('detail-panel');
 const detailContent = document.getElementById('detail-content');
+const detailTitle = document.getElementById('detail-title');
 const filterType = document.getElementById('filter-type');
 const filterDirection = document.getElementById('filter-direction');
 const filterSearch = document.getElementById('filter-search');
@@ -319,6 +320,7 @@ function renderDetail(pkt) {
   html += '<div class="detail-field full-width"><span class="label">Raw Data</span><div class="hex-data">' + escapeHtml(d.rawHex) + '</div></div>';
 
   detailContent.innerHTML = html;
+  detailTitle.textContent = '#' + pkt.index + ' ' + d.name;
   detailPanel.classList.remove('hidden');
   document.body.classList.add('detail-open');
 }

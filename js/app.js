@@ -115,6 +115,12 @@ btnClearAll.addEventListener('click', function() {
   setPackets([]);
 });
 
+// Detail panel close button
+document.getElementById('detail-close').addEventListener('click', function() {
+  detailPanel.classList.add('hidden');
+  document.body.classList.remove('detail-open');
+});
+
 // Keyboard shortcuts
 document.addEventListener('keydown', function(e) {
   if (e.key === 'Escape') {

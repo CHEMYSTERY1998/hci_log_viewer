@@ -72,94 +72,94 @@ const HCI_COMMANDS = {
   '2063': 'LE_Read_Suggested_Default_Data_Length',
   '2064': 'LE_Write_Suggested_Default_Data_Length',
   // Broadcom Vendor Specific (OGF=0x3F)
-  'fc00': 'Write_BD_ADDR',
-  'fc01': 'Write_SCO_Preamble',
-  'fc02': 'Sleep_Mode',
-  'fc04': 'Set_Local_BD_ADDR',
-  'fc06': '_Set_Patch_RAM',
-  'fc07': '_Write_RAM',
-  'fc08': 'Read_RAM',
-  'fc09': 'Download_Minidriver',
-  'fc0b': 'Reset',
-  'fc0c': 'Write_UART_Baud_Rate',
-  'fc0d': 'Enable_USB_HID_Emulation',
-  'fc0e': 'Write_I2SPCM_Interface',
-  'fc0f': 'Enable_WBS',
-  'fc11': 'Write_RAM_Start_Addr',
-  'fc13': 'Set_Event_Mask_Page_2',
-  'fc14': 'Write_SCO_PCM_Int_Param',
-  'fc15': 'Set_VS_SCO_PCM_Sample_Rate',
-  'fc18': 'Write_Pcm_Data_Format',
-  'fc1a': 'Set_ACL_Fragmentation',
-  'fc1b': 'Set_USB_PID_VID',
-  'fc1d': 'Set_Encryption_Mode',
-  'fc27': 'BSC_Write',
-  'fc2c': 'Write_HCI_Preamble',
-  'fc2e': 'Set_Coex_Config',
-  'fc32': 'Write_Feature_Sel',
-  'fc33': 'Write_Sub_Feature_Sel',
-  'fc37': 'Set_Radio_Config',
-  'fc38': 'Set_LE_Coex_Coding',
-  'fc3a': 'Set_Tx_Power',
-  'fc3b': 'Set_PLC_Configuration',
-  'fc3c': 'Set_MWS_Signaling',
-  'fc3d': 'Set_PCM_Data_Route',
-  'fc4c': 'Write_Controller_Configuration',
-  'fc4d': 'Write_SCO_Data_Format',
-  'fc4e': 'Set_Audio_Config',
-  'fc52': 'Enable_Dynamic_SCO_Routing',
-  'fc56': 'Set_Correlation_Configuration',
-  'fd57': 'LE_APCF_Command',
-  'fd58': 'LE_APCF_Result',
-  'fc5a': 'LE_Set_Random_Address_With_Options',
-  'fc5b': 'LE_Set_Advertising_Parameters_Dual',
-  'fc5c': 'LE_Write_SSP_Debug_Parameters',
-  'fc5d': 'LE_Write_ADVERTISING_Parameters_Extended',
-  'fc5e': 'LE_Read_ADVERTISING_Channel_Transmit_Power_Extended',
-  'fc60': 'LE_Read_ADVERTISING_Filter_Settings',
-  'fc62': 'LE_Write_Address_Resolution_Database',
-  'fc63': 'LE_Read_Address_Resolution_Database',
-  'fc66': 'LE_Subrate',
-  'fc67': 'LE_Write_Scan_Parameters',
-  'fc69': 'LE_Read_Scan_Parameters',
-  'fc6a': 'Write_LE_Host_Support',
-  'fc6c': 'LE_Write_Connection_Parameters',
-  'fc6d': 'LE_Connection_Parameters_Update',
-  'fc73': 'Set_Vendor_CAP',
-  'fc74': 'LE_Write_Page_Scan_Parameters',
-  'fc75': 'LE_Write_Extended_Advertising_Parameters',
-  'fc76': 'LE_Read_Extended_Advertising_Parameters',
-  'fc77': 'LE_Write_Extended_Scan_Parameters',
-  'fc78': 'LE_Read_Extended_Scan_Parameters',
-  'fc79': 'LE_Write_Extended_Connection_Parameters',
-  'fc7a': 'LE_Read_Extended_Connection_Parameters',
-  'fc7b': 'LE_Write_Extended_Peer_Supported_Features',
-  'fc80': 'Controller_DEBUG_LOG',
-  'fc85': 'LE_Set_CIS_CIG_Parameters',
-  'fc86': 'LE_Read_CIG_Supported_Info',
-  'fc88': 'LE_Write_BIS_BIG_Parameters',
-  'fc89': 'LE_Read_ISO_TX_Sync',
-  'fc8b': 'LE_Write_ISO_Data_Path',
-  'fc8d': 'LE_Setup_ISO_Data_Path',
-  'fc8f': 'LE_Set_CIS_Test_Parameters',
-  'fc90': 'LE_Write_SCAN_Parameters_Extended',
-  'fca0': 'Write_Feature_Set',
-  'fca1': 'Read_Feature_Set',
-  'fca4': 'Read_Controller_Transmit_Power',
-  'fca5': 'LE_Set_Channel_Selection_Algorithm',
-  'fca6': 'LE_Set_Random_Address_Extended',
-  'fca7': 'LE_Set_Advertising_Parameters_Extended',
-  'fca8': 'LE_Write_Connection_Parameters_Extended',
-  'fca9': 'LE_Read_Connection_Parameters_Extended',
-  'fcaa': 'LE_Write_Connection_Specific_Parameters',
-  'fcab': 'LE_Read_Connection_Specific_Parameters',
-  'fcac': 'LE_Write_Scan_Parameters_Extended',
-  'fcad': 'LE_Read_Scan_Parameters_Extended',
-  'fcc1': 'LE_Write_Local_Supported_Features',
-  'fcc2': 'LE_Read_Local_Supported_Features',
-  'fce9': 'Set_Controller_SSP_Debug_Parameters',
-  'fcea': 'Read_Controller_SSP_Debug_Parameters',
-  'fced': 'LE_APSC_Command',
+  'FC00': 'Write_BD_ADDR',
+  'FC01': 'Write_SCO_Preamble',
+  'FC02': 'Sleep_Mode',
+  'FC04': 'Set_Local_BD_ADDR',
+  'FC06': '_Set_Patch_RAM',
+  'FC07': '_Write_RAM',
+  'FC08': 'Read_RAM',
+  'FC09': 'Download_Minidriver',
+  'FC0B': 'Reset',
+  'FC0C': 'Write_UART_Baud_Rate',
+  'FC0D': 'Enable_USB_HID_Emulation',
+  'FC0E': 'Write_I2SPCM_Interface',
+  'FC0F': 'Enable_WBS',
+  'FC11': 'Write_RAM_Start_Addr',
+  'FC13': 'Set_Event_Mask_Page_2',
+  'FC14': 'Write_SCO_PCM_Int_Param',
+  'FC15': 'Set_VS_SCO_PCM_Sample_Rate',
+  'FC18': 'Write_Pcm_Data_Format',
+  'FC1A': 'Set_ACL_Fragmentation',
+  'FC1B': 'Set_USB_PID_VID',
+  'FC1D': 'Set_Encryption_Mode',
+  'FC27': 'BSC_Write',
+  'FC2C': 'Write_HCI_Preamble',
+  'FC2E': 'Set_Coex_Config',
+  'FC32': 'Write_Feature_Sel',
+  'FC33': 'Write_Sub_Feature_Sel',
+  'FC37': 'Set_Radio_Config',
+  'FC38': 'Set_LE_Coex_Coding',
+  'FC3A': 'Set_Tx_Power',
+  'FC3B': 'Set_PLC_Configuration',
+  'FC3C': 'Set_MWS_Signaling',
+  'FC3D': 'Set_PCM_Data_Route',
+  'FC4C': 'Write_Controller_Configuration',
+  'FC4D': 'Write_SCO_Data_Format',
+  'FC4E': 'Set_Audio_Config',
+  'FC52': 'Enable_Dynamic_SCO_Routing',
+  'FC56': 'Set_Correlation_Configuration',
+  'FD57': 'LE_APCF_Command',
+  'FD58': 'LE_APCF_Result',
+  'FC5A': 'LE_Set_Random_Address_With_Options',
+  'FC5B': 'LE_Set_Advertising_Parameters_Dual',
+  'FC5C': 'LE_Write_SSP_Debug_Parameters',
+  'FC5D': 'LE_Write_ADVERTISING_Parameters_Extended',
+  'FC5E': 'LE_Read_ADVERTISING_Channel_Transmit_Power_Extended',
+  'FC60': 'LE_Read_ADVERTISING_Filter_Settings',
+  'FC62': 'LE_Write_Address_Resolution_Database',
+  'FC63': 'LE_Read_Address_Resolution_Database',
+  'FC66': 'LE_Subrate',
+  'FC67': 'LE_Write_Scan_Parameters',
+  'FC69': 'LE_Read_Scan_Parameters',
+  'FC6A': 'Write_LE_Host_Support',
+  'FC6C': 'LE_Write_Connection_Parameters',
+  'FC6D': 'LE_Connection_Parameters_Update',
+  'FC73': 'Set_Vendor_CAP',
+  'FC74': 'LE_Write_Page_Scan_Parameters',
+  'FC75': 'LE_Write_Extended_Advertising_Parameters',
+  'FC76': 'LE_Read_Extended_Advertising_Parameters',
+  'FC77': 'LE_Write_Extended_Scan_Parameters',
+  'FC78': 'LE_Read_Extended_Scan_Parameters',
+  'FC79': 'LE_Write_Extended_Connection_Parameters',
+  'FC7A': 'LE_Read_Extended_Connection_Parameters',
+  'FC7B': 'LE_Write_Extended_Peer_Supported_Features',
+  'FC80': 'Controller_DEBUG_LOG',
+  'FC85': 'LE_Set_CIS_CIG_Parameters',
+  'FC86': 'LE_Read_CIG_Supported_Info',
+  'FC88': 'LE_Write_BIS_BIG_Parameters',
+  'FC89': 'LE_Read_ISO_TX_Sync',
+  'FC8B': 'LE_Write_ISO_Data_Path',
+  'FC8D': 'LE_Setup_ISO_Data_Path',
+  'FC8F': 'LE_Set_CIS_Test_Parameters',
+  'FC90': 'LE_Write_SCAN_Parameters_Extended',
+  'FCA0': 'Write_Feature_Set',
+  'FCA1': 'Read_Feature_Set',
+  'FCA4': 'Read_Controller_Transmit_Power',
+  'FCA5': 'LE_Set_Channel_Selection_Algorithm',
+  'FCA6': 'LE_Set_Random_Address_Extended',
+  'FCA7': 'LE_Set_Advertising_Parameters_Extended',
+  'FCA8': 'LE_Write_Connection_Parameters_Extended',
+  'FCA9': 'LE_Read_Connection_Parameters_Extended',
+  'FCAA': 'LE_Write_Connection_Specific_Parameters',
+  'FCAB': 'LE_Read_Connection_Specific_Parameters',
+  'FCAC': 'LE_Write_Scan_Parameters_Extended',
+  'FCAD': 'LE_Read_Scan_Parameters_Extended',
+  'FCC1': 'LE_Write_Local_Supported_Features',
+  'FCC2': 'LE_Read_Local_Supported_Features',
+  'FCE9': 'Set_Controller_SSP_Debug_Parameters',
+  'FCEA': 'Read_Controller_SSP_Debug_Parameters',
+  'FCED': 'LE_APSC_Command',
 };
 
 // ── HCI Events ──
@@ -263,7 +263,7 @@ function decodeCommand(data) {
   const paramLen = data[2];
   const ogf = (opcode >> 10) & 0x3f;
   const ocf = opcode & 0x3ff;
-  const key = opcode.toString(16).padStart(4, '0');
+  const key = opcode.toString(16).toUpperCase().padStart(4, '0');
   const name = HCI_COMMANDS[key] || 'Unknown_Command (OGF=' + ogf + ', OCF=0x' + ocf.toString(16).padStart(4, '0') + ')';
 
   const fields = [
@@ -437,7 +437,7 @@ function decodeCommand(data) {
       }
       break;
 
-    case 'fd57': // LE_APCF_Command
+    case 'FD57': // LE_APCF_Command
       decodeAPCF(params, fields, parameters);
       break;
 
@@ -539,9 +539,9 @@ function decodeEvent(data) {
         const opcode = params[1] | (params[2] << 8);
         const ogf = (opcode >> 10) & 0x3f;
         const ocf = opcode & 0x3ff;
-        const cmdKey = opcode.toString(16).padStart(4, '0');
+        const cmdKey = opcode.toString(16).toUpperCase().padStart(4, '0');
         const cmdName = HCI_COMMANDS[cmdKey] || 'Unknown';
-        fields.push(field('Command Opcode', '0x' + opcode.toString(16).padStart(4, '0') + ' (' + cmdName + ')', params.slice(1, 3)));
+        fields.push(field('Command Opcode', '0x' + opcode.toString(16).toUpperCase().padStart(4, '0') + ' (' + cmdName + ')', params.slice(1, 3)));
         fields.push(field('Return Parameters / Status', fmtStatus(params[3]), params.slice(3, 4)));
 
         // Decode known return parameters
@@ -567,9 +567,9 @@ function decodeEvent(data) {
         fields.push(field('Status', fmtStatus(params[0]), params.slice(0, 1)));
         fields.push(field('Num HCI Command Packets', params[1], params.slice(1, 2)));
         const opcode = params[2] | (params[3] << 8);
-        const cmdKey = opcode.toString(16).padStart(4, '0');
+        const cmdKey = opcode.toString(16).toUpperCase().padStart(4, '0');
         const cmdName = HCI_COMMANDS[cmdKey] || 'Unknown';
-        fields.push(field('Command Opcode', '0x' + opcode.toString(16).padStart(4, '0') + ' (' + cmdName + ')', params.slice(2, 4)));
+        fields.push(field('Command Opcode', '0x' + opcode.toString(16).toUpperCase().padStart(4, '0') + ' (' + cmdName + ')', params.slice(2, 4)));
       }
       break;
 

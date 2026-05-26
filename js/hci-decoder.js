@@ -264,7 +264,7 @@ function decodeCommand(data) {
   const ogf = (opcode >> 10) & 0x3f;
   const ocf = opcode & 0x3ff;
   const key = opcode.toString(16).toUpperCase().padStart(4, '0');
-  const name = HCI_COMMANDS[key] || 'Unknown_Command (OGF=' + ogf + ', OCF=0x' + ocf.toString(16).padStart(4, '0') + ')';
+  let name = HCI_COMMANDS[key] || 'Unknown_Command (OGF=' + ogf + ', OCF=0x' + ocf.toString(16).padStart(4, '0') + ')';
 
   const fields = [
     field('Opcode', '0x' + opcode.toString(16).padStart(4, '0') + ' (' + name + ')', data.slice(0, 2)),
@@ -439,6 +439,11 @@ function decodeCommand(data) {
 
     case 'FD57': // LE_APCF_Command
       decodeAPCF(params, fields, parameters);
+      // Build detailed summary from parsed APCF fields
+      if (parameters._apcfSummary) {
+        name = 'LE_APCF_Command: ' + parameters._apcfSummary;
+        delete parameters._apcfSummary;
+      }
       break;
 
     default:
@@ -1115,11 +1120,12 @@ function decodeAPCF(params, fields, parameters) {
     case 0x00: // Enable
       if (sp.length >= 1) {
         fields.push(field('APCF Enable', sp[0] ? 'Enabled (0x01)' : 'Disabled (0x00)', sp.slice(0, 1)));
+        parameters._apcfSummary = 'Enable=' + (sp[0] ? 'ON' : 'OFF');
       }
       break;
 
     case 0x01: // Set Filtering Parameters
-      if (sp.length >= 17) {
+      if (sp.length >= 9) {
         const action = sp[0];
         fields.push(field('APCF Action', APCF_ACTIONS[action] || 'Unknown (' + action + ')', sp.slice(0, 1)));
         fields.push(field('APCF Filter Index', sp[1], sp.slice(1, 2)));
@@ -1143,22 +1149,42 @@ function decodeAPCF(params, fields, parameters) {
           }
         }
         fields.push(field('APCF List Logic Type', listLogicStr.join(', ') || 'N/A', sp.slice(4, 6)));
-        fields.push(field('APCF Filter Logic Type', sp[6] === 0 ? 'OR (0x00)' : 'AND (0x01)', sp.slice(6, 7)));
+        const filterLogic = sp[6] === 0 ? 'OR' : 'AND';
+        fields.push(field('APCF Filter Logic Type', filterLogic + ' (0x0' + sp[6] + ')', sp.slice(6, 7)));
         const rssiHigh = sp[7] > 127 ? sp[7] - 256 : sp[7];
         fields.push(field('RSSI High Threshold', rssiHigh + ' dBm', sp.slice(7, 8)));
-        fields.push(field('Delivery Mode', APCF_DELIVERY_MODES[sp[8]] || 'Unknown (' + sp[8] + ')', sp.slice(8, 9)));
+        const deliveryMode = APCF_DELIVERY_MODES[sp[8]] || 'Unknown (' + sp[8] + ')';
+        fields.push(field('Delivery Mode', deliveryMode, sp.slice(8, 9)));
+
+        // Build detailed summary
+        let summaryParts = [APCF_ACTIONS[action] || 'Action(' + action + ')'];
+        summaryParts.push('Filter[' + sp[1] + ']');
+        if (featBits.length > 0) summaryParts.push(featBits.join('+'));
+        summaryParts.push(filterLogic);
+        summaryParts.push('RSSI>' + rssiHigh + 'dBm');
+        summaryParts.push(deliveryMode);
+
         if (sp[8] === 0x01 && sp.length >= 17) { // on_found
-          fields.push(field('On Found Timeout', (sp[9] | (sp[10] << 8)) + ' ms', sp.slice(9, 11)));
-          fields.push(field('On Found Timeout Count', sp[11], sp.slice(11, 12)));
+          const onFoundTimeout = sp[9] | (sp[10] << 8);
+          const onFoundCount = sp[11];
           const rssiLow = sp[12] > 127 ? sp[12] - 256 : sp[12];
+          const onLostTimeout = sp[13] | (sp[14] << 8);
+          const trackEntries = sp[15] | (sp[16] << 8);
+          fields.push(field('On Found Timeout', onFoundTimeout + ' ms', sp.slice(9, 11)));
+          fields.push(field('On Found Timeout Count', onFoundCount, sp.slice(11, 12)));
           fields.push(field('RSSI Low Threshold', rssiLow + ' dBm', sp.slice(12, 13)));
-          fields.push(field('On Lost Timeout', (sp[13] | (sp[14] << 8)) + ' ms', sp.slice(13, 15)));
-          fields.push(field('Num of Tracking Entries', sp[15] | (sp[16] << 8), sp.slice(15, 17)));
+          fields.push(field('On Lost Timeout', onLostTimeout + ' ms', sp.slice(13, 15)));
+          fields.push(field('Num of Tracking Entries', trackEntries, sp.slice(15, 17)));
+          summaryParts.push('OnFound=' + onFoundTimeout + 'ms');
+          summaryParts.push('RSSI<' + rssiLow + 'dBm');
+          summaryParts.push('OnLost=' + onLostTimeout + 'ms');
+          summaryParts.push('Track=' + trackEntries);
         } else {
           if (sp.length > 9) {
             fields.push(field('Remaining Params', fmtHex(sp.slice(9)), sp.slice(9)));
           }
         }
+        parameters._apcfSummary = summaryParts.join(' ');
       }
       break;
 
@@ -1173,6 +1199,7 @@ function decodeAPCF(params, fields, parameters) {
         const addrTypeNames = ['Public', 'Random', 'NA (Ignore Address Type)'];
         fields.push(field('APCF Application Address Type', addrTypeNames[addrType] || addrType, sp.slice(8, 9)));
         parameters['BD_ADDR'] = addr;
+        parameters._apcfSummary = APCF_ACTIONS[action] + ' Filter[' + sp[1] + '] Addr=' + addr + ' (' + (addrTypeNames[addrType] || addrType) + ')';
       }
       break;
 
@@ -1191,6 +1218,9 @@ function decodeAPCF(params, fields, parameters) {
           const label = subOpcode === 0x03 ? 'APCF UUID' : 'APCF Solicitation UUID';
           fields.push(field(label + ' (' + uuidType + ')', fmtHex(uuidBytes), uuidBytes));
           fields.push(field(label + ' Mask (' + uuidType + ')', fmtHex(maskBytes), maskBytes));
+          parameters._apcfSummary = APCF_ACTIONS[action] + ' Filter[' + sp[1] + '] ' + label + '(' + uuidType + ')=' + fmtHex(uuidBytes);
+        } else {
+          parameters._apcfSummary = APCF_ACTIONS[action] + ' Filter[' + sp[1] + ']';
         }
       }
       break;
@@ -1205,8 +1235,13 @@ function decodeAPCF(params, fields, parameters) {
           const halfLen = Math.floor(dataLen / 2);
           const dataBytes = sp.slice(2, 2 + halfLen);
           const maskBytes = sp.slice(2 + halfLen, 2 + halfLen * 2);
+          let dataStr = fmtHex(dataBytes);
+          try { const s = String.fromCharCode.apply(null, dataBytes); if (/^[\x20-\x7E]+$/.test(s)) dataStr = s; } catch(e) {}
           fields.push(field('APCF_LocName_Data', fmtHex(dataBytes), dataBytes));
           fields.push(field('APCF_LocName_Mask', fmtHex(maskBytes), maskBytes));
+          parameters._apcfSummary = APCF_ACTIONS[action] + ' Filter[' + sp[1] + '] LocName="' + dataStr + '"';
+        } else {
+          parameters._apcfSummary = APCF_ACTIONS[action] + ' Filter[' + sp[1] + '] LocName';
         }
       }
       break;
@@ -1221,8 +1256,13 @@ function decodeAPCF(params, fields, parameters) {
           const halfLen = Math.floor(dataLen / 2);
           const dataBytes = sp.slice(2, 2 + halfLen);
           const maskBytes = sp.slice(2 + halfLen, 2 + halfLen * 2);
+          let compId = '';
+          if (dataBytes.length >= 2) compId = ' Company=0x' + (dataBytes[0] | (dataBytes[1] << 8)).toString(16).padStart(4, '0');
           fields.push(field('APCF_Manu_Data', fmtHex(dataBytes), dataBytes));
           fields.push(field('APCF_Manu_Data_Mask', fmtHex(maskBytes), maskBytes));
+          parameters._apcfSummary = APCF_ACTIONS[action] + ' Filter[' + sp[1] + '] ManuData' + compId;
+        } else {
+          parameters._apcfSummary = APCF_ACTIONS[action] + ' Filter[' + sp[1] + '] ManuData';
         }
       }
       break;
@@ -1239,6 +1279,9 @@ function decodeAPCF(params, fields, parameters) {
           const maskBytes = sp.slice(2 + halfLen, 2 + halfLen * 2);
           fields.push(field('APCF_AD_DATA', fmtHex(dataBytes), dataBytes));
           fields.push(field('APCF_AD_DATA_MASK', fmtHex(maskBytes), maskBytes));
+          parameters._apcfSummary = APCF_ACTIONS[action] + ' Filter[' + sp[1] + '] ServiceData=' + fmtHex(dataBytes);
+        } else {
+          parameters._apcfSummary = APCF_ACTIONS[action] + ' Filter[' + sp[1] + '] ServiceData';
         }
       }
       break;
@@ -1250,6 +1293,7 @@ function decodeAPCF(params, fields, parameters) {
         fields.push(field('APCF Filter Index', sp[1], sp.slice(1, 2)));
         fields.push(field('APCF Org ID', sp[2], sp.slice(2, 3)));
         fields.push(field('APCF TDS AD Type', sp[3], sp.slice(3, 4)));
+        parameters._apcfSummary = APCF_ACTIONS[action] + ' Filter[' + sp[1] + '] TDS OrgID=' + sp[2] + ' ADType=0x' + sp[3].toString(16).padStart(2, '0');
         if (sp.length > 4) {
           fields.push(field('APCF Data', fmtHex(sp.slice(4)), sp.slice(4)));
         }
@@ -1262,6 +1306,7 @@ function decodeAPCF(params, fields, parameters) {
         fields.push(field('APCF Action', APCF_ACTIONS[action] || 'Unknown (' + action + ')', sp.slice(0, 1)));
         fields.push(field('APCF Filter Index', sp[1], sp.slice(1, 2)));
         fields.push(field('APCF AD Type', '0x' + sp[2].toString(16).padStart(2, '0'), sp.slice(2, 3)));
+        parameters._apcfSummary = APCF_ACTIONS[action] + ' Filter[' + sp[1] + '] ADType=0x' + sp[2].toString(16).padStart(2, '0');
         if (sp.length > 3) {
           fields.push(field('APCF Data', fmtHex(sp.slice(3)), sp.slice(3)));
         }

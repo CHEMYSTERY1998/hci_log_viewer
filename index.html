@@ -45,7 +45,11 @@
       <option value="Send">Send</option>
       <option value="Receive">Receive</option>
     </select>
-    <input type="text" id="filter-opcode" placeholder="Opcode (如 FC57, 0401)...">
+    <select id="filter-action">
+      <option value="">所有操作</option>
+      <option value="scan-all">扫描操作</option>
+      <option value="adv-all">广播操作</option>
+    </select>
     <input type="text" id="filter-search" placeholder="搜索 (支持正则，自动忽略空格)...">
     <button id="btn-columns">自定义列</button>
     <span id="packet-count"></span>

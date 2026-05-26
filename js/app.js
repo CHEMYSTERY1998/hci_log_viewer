@@ -17,7 +17,7 @@ var exportControls = document.getElementById('export-controls');
 var filterTypeEl = document.getElementById('filter-type');
 var filterDirEl = document.getElementById('filter-direction');
 var filterSearchEl = document.getElementById('filter-search');
-var filterOpcodeEl = document.getElementById('filter-opcode');
+var filterActionEl = document.getElementById('filter-action');
 var btnExportJson = document.getElementById('btn-export-json');
 var btnExportCsv = document.getElementById('btn-export-csv');
 var btnClearAll = document.getElementById('btn-clear-all');
@@ -70,7 +70,7 @@ document.body.addEventListener('drop', function(e) {
 // Filters
 filterTypeEl.addEventListener('change', applyFilter);
 filterDirEl.addEventListener('change', applyFilter);
-filterOpcodeEl.addEventListener('input', debounce(applyFilter, 200));
+filterActionEl.addEventListener('change', applyFilter);
 filterSearchEl.addEventListener('input', debounce(applyFilter, 200));
 
 // "Select All" checkbox
@@ -108,6 +108,7 @@ btnClearAll.addEventListener('click', function() {
   filterTypeEl.value = '';
   filterDirEl.value = '';
   filterSearchEl.value = '';
+  filterActionEl.value = '';
   var tabs = fileTabs.querySelectorAll('.file-tab-item');
   tabs.forEach(function(el) { el.remove(); });
   tabSelectAll.checked = true;
@@ -198,6 +199,7 @@ function updateUI() {
   filterTypeEl.value = '';
   filterDirEl.value = '';
   filterSearchEl.value = '';
+  filterActionEl.value = '';
 }
 
 function renderFileTabs() {

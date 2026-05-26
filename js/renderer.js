@@ -20,7 +20,7 @@ const detailContent = document.getElementById('detail-content');
 const filterType = document.getElementById('filter-type');
 const filterDirection = document.getElementById('filter-direction');
 const filterSearch = document.getElementById('filter-search');
-const filterOpcode = document.getElementById('filter-opcode');
+const filterAction = document.getElementById('filter-action');
 const packetCount = document.getElementById('packet-count');
 const tableContainer = document.getElementById('table-container');
 const btnColumns = document.getElementById('btn-columns');
@@ -345,7 +345,7 @@ export function applyFilter() {
   const typeVal = filterType.value;
   const dirVal = filterDirection.value;
   const searchVal = filterSearch.value.trim();
-  const opcodeVal = filterOpcode.value.trim().replace(/^0x/i, '');
+  const actionVal = filterAction.value;
 
   currentRegex = null;
   if (searchVal) {
@@ -357,23 +357,35 @@ export function applyFilter() {
     }
   }
 
-  let opcodeNum = null;
-  if (opcodeVal && /^[0-9a-fA-F]+$/.test(opcodeVal)) {
-    opcodeNum = parseInt(opcodeVal, 16);
-  }
+  // Scan opcodes: standard + extended + vendor + APCF
+  const SCAN_OPCODES = [
+    0x200A, 0x200B,           // LE_Set_Scan_Parameters, LE_Set_Scan_Enable
+    0x2030, 0x2031,           // LE_Set_Extended_Scan_Parameters, LE_Set_Extended_Scan_Enable
+    0xFC67, 0xFC69,           // LE_Write_Scan_Parameters, LE_Read_Scan_Parameters
+    0xFC77, 0xFC78,           // LE_Write/Read_Extended_Scan_Parameters
+    0xFCAC, 0xFCAD,           // LE_Write/Read_Scan_Parameters_Extended
+    0xFC90,                   // LE_Write_SCAN_Parameters_Extended
+    0xFD57,                   // LE_APCF_Command
+  ];
+  // Advertise opcodes: standard + extended + vendor
+  const ADV_OPCODES = [
+    0x2005, 0x2006, 0x2007, 0x2008, 0x2009, // Parameters, Tx_Power, Data, Scan_Response, Enable
+    0x2020, 0x2021, 0x2023, 0x2025,         // Extended: Random_Addr, Parameters, Scan_Response, Enable
+    0xFC5B,                   // LE_Set_Advertising_Parameters_Dual
+    0xFC5D,                   // LE_Write_ADVERTISING_Parameters_Extended
+    0xFC75, 0xFC76,           // LE_Write/Read_Extended_Advertising_Parameters
+    0xFCA7,                   // LE_Set_Advertising_Parameters_Extended
+  ];
+
+  let actionOpcodes = null;
+  if (actionVal === 'scan-all') actionOpcodes = SCAN_OPCODES;
+  else if (actionVal === 'adv-all') actionOpcodes = ADV_OPCODES;
 
   filteredPackets = allPackets.filter(function(pkt) {
     if (typeVal && pkt.type !== typeVal) return false;
     if (dirVal && pkt.direction !== dirVal) return false;
-    if (opcodeNum !== null) {
-      const d = pkt.decoded;
-      if (d.opcode !== undefined) {
-        if (d.opcode !== opcodeNum) return false;
-      } else if (d.eventCode !== undefined) {
-        if (d.eventCode !== opcodeNum) return false;
-      } else {
-        return false;
-      }
+    if (actionOpcodes !== null) {
+      if (!actionOpcodes.includes(pkt.decoded.opcode)) return false;
     }
     if (currentRegex) {
       const haystack = stripSpaces(

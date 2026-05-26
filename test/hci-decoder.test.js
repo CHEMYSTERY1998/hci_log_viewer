@@ -355,7 +355,7 @@ describe('APCF vendor command decoding', () => {
     const pkt = makePacket('Command', data);
     decodePacket(pkt);
 
-    expect(pkt.decoded.name).toBe('LE_APCF_Command');
+    expect(pkt.decoded.name).toBe('LE_APCF_Command: Enable=ON');
     const fields = pkt.decoded.fields;
     const subOp = fields.find(f => f.name === 'APCF Sub-Opcode');
     expect(subOp).toBeDefined();

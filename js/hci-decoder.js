@@ -906,9 +906,54 @@ function parseADStructures(data, fields) {
       val = flags.join(', ') || 'None';
     } else if (type === 0x19 && adData.length >= 2) {
       val = '0x' + (adData[0] | (adData[1] << 8)).toString(16).padStart(4, '0');
+    } else if ((type === 0x02 || type === 0x03) && adData.length >= 2) {
+      // 16-bit Service UUID list
+      const uuids = [];
+      for (let i = 0; i + 2 <= adData.length; i += 2) {
+        uuids.push('0x' + (adData[i] | (adData[i + 1] << 8)).toString(16).padStart(4, '0'));
+      }
+      val = uuids.join(', ');
+    } else if ((type === 0x04 || type === 0x05) && adData.length >= 4) {
+      // 32-bit Service UUID list
+      const uuids = [];
+      for (let i = 0; i + 4 <= adData.length; i += 4) {
+        uuids.push('0x' + ((adData[i] | (adData[i + 1] << 8) | (adData[i + 2] << 16) | (adData[i + 3] << 24)) >>> 0).toString(16).padStart(8, '0'));
+      }
+      val = uuids.join(', ');
+    } else if ((type === 0x06 || type === 0x07) && adData.length >= 16) {
+      // 128-bit Service UUID list
+      const uuids = [];
+      for (let i = 0; i + 16 <= adData.length; i += 16) {
+        const parts = [];
+        for (let j = 15; j >= 0; j--) parts.push(adData[i + j].toString(16).padStart(2, '0'));
+        uuids.push(parts.join('').replace(/(.{8})(.{4})(.{4})(.{4})(.{12})/, '$1-$2-$3-$4-$5'));
+      }
+      val = uuids.join(', ');
+    } else if (type === 0x16 && adData.length >= 2) {
+      // Service Data - 16-bit UUID
+      const svcUuid = '0x' + (adData[0] | (adData[1] << 8)).toString(16).padStart(4, '0');
+      val = 'UUID: ' + svcUuid + ' Data: ' + fmtHex(adData.slice(2));
+    } else if (type === 0x20 && adData.length >= 4) {
+      // Service Data - 32-bit UUID
+      const svcUuid = '0x' + ((adData[0] | (adData[1] << 8) | (adData[2] << 16) | (adData[3] << 24)) >>> 0).toString(16).padStart(8, '0');
+      val = 'UUID: ' + svcUuid + ' Data: ' + fmtHex(adData.slice(4));
+    } else if (type === 0x21 && adData.length >= 16) {
+      // Service Data - 128-bit UUID
+      const parts = [];
+      for (let j = 15; j >= 0; j--) parts.push(adData[j].toString(16).padStart(2, '0'));
+      const svcUuid = parts.join('').replace(/(.{8})(.{4})(.{4})(.{4})(.{12})/, '$1-$2-$3-$4-$5');
+      val = 'UUID: ' + svcUuid + ' Data: ' + fmtHex(adData.slice(16));
     } else if (type === 0xFF && adData.length >= 2) {
+      // Manufacturer Specific Data
       const companyId = adData[0] | (adData[1] << 8);
-      val = 'Company ID: 0x' + companyId.toString(16).padStart(4, '0') + ' Data: ' + fmtHex(adData.slice(2));
+      const companyNames = {
+        0x0006: 'Microsoft', 0x004C: 'Apple', 0x0059: 'Nordic Semi',
+        0x0078: 'Nordic Semi', 0x0087: 'Garmin', 0x00E0: 'Google',
+        0x0171: 'Rivian', 0x019B: 'Tile', 0x01A8: 'GMC',
+        0x0215: 'Amazon', 0x0301: 'Qualcomm',
+      };
+      const cName = companyNames[companyId] || 'Unknown';
+      val = 'Company: ' + cName + ' (0x' + companyId.toString(16).padStart(4, '0') + ') Data: ' + fmtHex(adData.slice(2));
     }
     fields.push(field('  AD: ' + typeName, val, data.slice(off, off + 1 + len)));
     off += 1 + len;

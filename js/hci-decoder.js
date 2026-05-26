@@ -429,6 +429,15 @@ function decodeCommand(data) {
       }
       break;
 
+    case '2037': // LE_Read_PHY
+      if (params.length >= 2) {
+        const handle = getHandleVal(params, 0);
+        fields.push(field('Connection Handle', fmtHandle(params, 0), params.slice(0, 2)));
+        parameters['Connection Handle'] = '0x' + handle.toString(16).padStart(4, '0');
+        name = 'LE_Read_PHY: Handle=' + fmtHandle(params, 0);
+      }
+      break;
+
     case '2038': // LE_Set_Extended_Scan_Response_Data
       if (params.length >= 4) {
         const advHandle = params[0];

@@ -403,9 +403,9 @@ export function applyFilter() {
     0xFC90,                   // LE_Write_SCAN_Parameters_Extended
     0xFD57,                   // LE_APCF_Command
   ];
-  // Advertise opcodes: LE_Set_Extended_Advertising_Data
+  // Advertise opcodes: LE_Set_Extended_Advertising_Data, LE_Set_Extended_Scan_Response_Data
   const ADV_OPCODES = [
-    0x2037,
+    0x2037, 0x2038,
   ];
 
   let actionOpcodes = null;

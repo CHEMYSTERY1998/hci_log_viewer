@@ -438,14 +438,33 @@ export function applyFilter() {
     return true;
   });
 
-  selectedIndex = -1;
-  scrollBackBtn.classList.remove('visible');
+  // Preserve selection if the selected packet is still in filtered results
+  if (selectedIndex !== -1) {
+    const stillPresent = filteredPackets.some(function(p) { return p.index === selectedIndex; });
+    if (!stillPresent) {
+      selectedIndex = -1;
+      scrollBackBtn.classList.remove('visible');
+      detailPanel.classList.add('hidden');
+      document.body.classList.remove('detail-open');
+    }
+  }
+
   lastRenderStart = -1;
   lastRenderEnd = -1;
   scrollTop = 0;
   tableContainer.scrollTop = 0;
-  detailPanel.classList.add('hidden');
-  document.body.classList.remove('detail-open');
+
+  // Scroll to the selected packet if still present
+  if (selectedIndex !== -1) {
+    const idx = filteredPackets.findIndex(function(p) { return p.index === selectedIndex; });
+    if (idx !== -1) {
+      const rowTop = idx * ROW_HEIGHT;
+      const target = rowTop - viewportHeight / 2 + ROW_HEIGHT / 2;
+      scrollTop = Math.max(0, target);
+      tableContainer.scrollTop = scrollTop;
+    }
+  }
+
   renderVisible();
   updateCount();
 }

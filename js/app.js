@@ -17,6 +17,7 @@ var exportControls = document.getElementById('export-controls');
 var filterTypeEl = document.getElementById('filter-type');
 var filterDirEl = document.getElementById('filter-direction');
 var filterSearchEl = document.getElementById('filter-search');
+var filterOpcodeEl = document.getElementById('filter-opcode');
 var btnExportJson = document.getElementById('btn-export-json');
 var btnExportCsv = document.getElementById('btn-export-csv');
 var btnClearAll = document.getElementById('btn-clear-all');
@@ -24,8 +25,9 @@ var detailPanel = document.getElementById('detail-panel');
 var tabSelectAll = document.getElementById('tab-select-all');
 
 // State
-var fileEntries = []; // { name, packets, selected }
+var fileEntries = []; // { id, name, packets, selected }
 var globalIndex = 0;
+var fileSeq = 0;
 
 // File input
 fileInput.addEventListener('change', function(e) {
@@ -66,6 +68,7 @@ document.body.addEventListener('drop', function(e) {
 // Filters
 filterTypeEl.addEventListener('change', applyFilter);
 filterDirEl.addEventListener('change', applyFilter);
+filterOpcodeEl.addEventListener('input', debounce(applyFilter, 200));
 filterSearchEl.addEventListener('input', debounce(applyFilter, 200));
 
 // "Select All" checkbox
@@ -127,10 +130,10 @@ async function loadMultipleFiles(files) {
 }
 
 async function loadFile(file) {
-  var packets;
+  // Skip if file with same name already loaded
+  if (fileEntries.some(function(e) { return e.name === file.name; })) return;
 
-  try {
-    var buffer = await file.arrayBuffer();
+  var packets;
 
     if (isBtsnoopFile(buffer)) {
       packets = parseBtsnoop(buffer);
@@ -152,6 +155,7 @@ async function loadFile(file) {
     });
 
     fileEntries.push({
+      id: ++fileSeq,
       name: file.name,
       packets: packets,
       selected: true
@@ -187,11 +191,17 @@ function updateUI() {
 }
 
 function renderFileTabs() {
-  // Clear existing file tabs (keep the "all" tab)
   var existingTabs = fileTabs.querySelectorAll('.file-tab-item');
   existingTabs.forEach(function(el) { el.remove(); });
 
-  fileEntries.forEach(function(entry, idx) {
+  // Count name occurrences for disambiguation
+  var nameCount = {};
+  fileEntries.forEach(function(e) {
+    nameCount[e.name] = (nameCount[e.name] || 0) + 1;
+  });
+  var nameIdx = {};
+
+  fileEntries.forEach(function(entry) {
     var label = document.createElement('label');
     label.className = 'file-tab file-tab-item' + (entry.selected ? ' active' : '');
 
@@ -206,7 +216,12 @@ function renderFileTabs() {
     });
 
     var span = document.createElement('span');
-    span.textContent = entry.name;
+    if (nameCount[entry.name] > 1) {
+      nameIdx[entry.name] = (nameIdx[entry.name] || 0) + 1;
+      span.textContent = entry.name + ' #' + nameIdx[entry.name];
+    } else {
+      span.textContent = entry.name;
+    }
 
     var count = document.createElement('span');
     count.className = 'pkt-count';

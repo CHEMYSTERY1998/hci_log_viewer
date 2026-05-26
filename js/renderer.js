@@ -1,7 +1,7 @@
-// js/renderer.js — virtual scrolling renderer
+// js/renderer.js — virtual scrolling renderer with dynamic columns
 
-const ROW_HEIGHT = 25; // px per table row
-const BUFFER_ROWS = 40; // extra rows above/below viewport
+const ROW_HEIGHT = 25;
+const BUFFER_ROWS = 40;
 
 let allPackets = [];
 let filteredPackets = [];
@@ -14,13 +14,145 @@ let lastRenderStart = -1;
 let lastRenderEnd = -1;
 
 const tableBody = document.getElementById('packet-tbody');
+const tableHead = document.getElementById('packet-thead');
 const detailPanel = document.getElementById('detail-panel');
 const detailContent = document.getElementById('detail-content');
 const filterType = document.getElementById('filter-type');
 const filterDirection = document.getElementById('filter-direction');
 const filterSearch = document.getElementById('filter-search');
+const filterOpcode = document.getElementById('filter-opcode');
 const packetCount = document.getElementById('packet-count');
 const tableContainer = document.getElementById('table-container');
+const btnColumns = document.getElementById('btn-columns');
+const columnPicker = document.getElementById('column-picker');
+const columnPickerList = document.getElementById('column-picker-list');
+
+// ── Column definitions ──
+const ALL_COLUMNS = [
+  { id: 'index',    label: '#',       width: '60px',  on: true,  extract: p => p.index },
+  { id: 'time',     label: '时间',    width: '80px',  on: true,  extract: p => p.relativeTime },
+  { id: 'absTime',  label: '绝对时间', width: '170px', on: true,  extract: p => p.absTime || '' },
+  { id: 'type',     label: '类型',    width: '80px',  on: true,  extract: p => '<span class="type-' + p.type + '">' + p.type + '</span>' },
+  { id: 'dir',      label: '方向',    width: '50px',  on: true,  extract: p => p.direction === 'Send' ? '→' : '←' },
+  { id: 'len',      label: '长度',    width: '60px',  on: true,  extract: p => p.length },
+  { id: 'summary',  label: '摘要',    width: '',      on: true,  extract: null },
+  { id: 'opcode',   label: 'Opcode',  width: '70px',  on: true, extract: p => p.decoded.opcode !== undefined ? '0x' + p.decoded.opcode.toString(16).padStart(4, '0') : '' },
+  { id: 'ogf',      label: 'OGF',     width: '50px',  on: true, extract: p => p.decoded.ogf !== undefined ? p.decoded.ogf : '' },
+  { id: 'eventCode',label: 'Event',   width: '60px',  on: true, extract: p => p.decoded.eventCode !== undefined ? '0x' + p.decoded.eventCode.toString(16).padStart(2, '0') : '' },
+  { id: 'addr',     label: '地址',    width: '150px', on: true, extract: p => extractAddr(p) },
+  { id: 'handle',   label: 'Handle',  width: '70px',  on: true, extract: p => extractHandle(p) },
+  { id: 'status',   label: '状态',    width: '80px',  on: true, extract: p => extractStatus(p) },
+  { id: 'rssi',     label: 'RSSI',    width: '60px',  on: true, extract: p => extractRSSI(p) },
+  { id: 'phy',      label: 'PHY',     width: '70px',  on: true, extract: p => extractPHY(p) },
+  { id: 'file',     label: '文件',    width: '160px', on: true, extract: p => p.fileName || '' },
+];
+
+function extractAddr(p) {
+  const params = p.decoded.parameters || {};
+  return params['BD_ADDR'] || params['Peer Address'] || '';
+}
+
+function extractHandle(p) {
+  const params = p.decoded.parameters || {};
+  return params['Connection Handle'] || '';
+}
+
+function extractStatus(p) {
+  const params = p.decoded.parameters || {};
+  if (params['Status']) return params['Status'].split('(')[0].trim();
+  return '';
+}
+
+function extractRSSI(p) {
+  const fields = p.decoded.fields || [];
+  for (const f of fields) {
+    if (f.name.includes('RSSI') && !f.name.startsWith(' ')) return f.value;
+  }
+  return '';
+}
+
+function extractPHY(p) {
+  const fields = p.decoded.fields || [];
+  for (const f of fields) {
+    if (f.name.includes('PHY') && f.value && f.value.includes('LE')) return f.value;
+  }
+  return '';
+}
+
+let activeColumns = ALL_COLUMNS.filter(c => c.on);
+
+function getActiveColumns() {
+  return activeColumns;
+}
+
+// ── Column picker UI ──
+btnColumns.addEventListener('click', function(e) {
+  e.stopPropagation();
+  columnPicker.classList.toggle('hidden');
+});
+
+document.addEventListener('click', function(e) {
+  if (!columnPicker.contains(e.target) && e.target !== btnColumns) {
+    columnPicker.classList.add('hidden');
+  }
+});
+
+function renderColumnPicker() {
+  columnPickerList.innerHTML = '';
+  ALL_COLUMNS.forEach(function(col) {
+    const label = document.createElement('label');
+    label.className = 'col-option';
+
+    const cb = document.createElement('input');
+    cb.type = 'checkbox';
+    cb.checked = activeColumns.some(c => c.id === col.id);
+    cb.addEventListener('change', function() {
+      if (cb.checked) {
+        // Insert in original order
+        const idx = ALL_COLUMNS.indexOf(col);
+        let insertAt = activeColumns.length;
+        for (let i = idx + 1; i < ALL_COLUMNS.length; i++) {
+          const j = activeColumns.findIndex(c => c.id === ALL_COLUMNS[i].id);
+          if (j !== -1) { insertAt = j; break; }
+        }
+        activeColumns.splice(insertAt, 0, col);
+      } else {
+        activeColumns = activeColumns.filter(c => c.id !== col.id);
+      }
+      renderTableHead();
+      lastRenderStart = -1;
+      lastRenderEnd = -1;
+      updateSpacerColSpan();
+      renderVisible();
+    });
+
+    const span = document.createElement('span');
+    span.textContent = col.label;
+
+    label.appendChild(cb);
+    label.appendChild(span);
+    columnPickerList.appendChild(label);
+  });
+}
+
+function renderTableHead() {
+  const cols = getActiveColumns();
+  let tr = document.createElement('tr');
+  cols.forEach(function(col) {
+    const th = document.createElement('th');
+    th.textContent = col.label;
+    if (col.width) th.style.width = col.width;
+    tr.appendChild(th);
+  });
+  tableHead.innerHTML = '';
+  tableHead.appendChild(tr);
+}
+
+function updateSpacerColSpan() {
+  const cols = getActiveColumns();
+  topCell.colSpan = cols.length;
+  botCell.colSpan = cols.length;
+}
 
 // Spacer rows for virtual scrolling
 const topSpacer = document.createElement('tr');
@@ -37,6 +169,10 @@ botCell.colSpan = 7;
 botSpacer.appendChild(botCell);
 botSpacer.style.height = '0px';
 
+// Initialize
+renderColumnPicker();
+renderTableHead();
+
 export function setPackets(packets) {
   allPackets = packets;
   filteredPackets = [...packets];
@@ -46,6 +182,7 @@ export function setPackets(packets) {
   scrollTop = 0;
   tableContainer.scrollTop = 0;
   measureViewport();
+  updateSpacerColSpan();
   renderVisible();
   updateCount();
 }
@@ -56,9 +193,8 @@ function measureViewport() {
 
 function getVisibleRange() {
   const total = filteredPackets.length;
-  const rowH = ROW_HEIGHT;
-  const start = Math.max(0, Math.floor(scrollTop / rowH) - BUFFER_ROWS);
-  const end = Math.min(total, Math.ceil((scrollTop + viewportHeight) / rowH) + BUFFER_ROWS);
+  const start = Math.max(0, Math.floor(scrollTop / ROW_HEIGHT) - BUFFER_ROWS);
+  const end = Math.min(total, Math.ceil((scrollTop + viewportHeight) / ROW_HEIGHT) + BUFFER_ROWS);
   return { start, end };
 }
 
@@ -66,11 +202,11 @@ function renderVisible() {
   const total = filteredPackets.length;
   const { start, end } = getVisibleRange();
 
-  // Skip re-render if range unchanged
   if (start === lastRenderStart && end === lastRenderEnd) return;
   lastRenderStart = start;
   lastRenderEnd = end;
 
+  const cols = getActiveColumns();
   const fragment = document.createDocumentFragment();
   const regex = currentRegex;
 
@@ -81,28 +217,29 @@ function renderVisible() {
     if (pkt.index === selectedIndex) tr.classList.add('selected');
     tr.dataset.idx = i;
 
-    const summaryHtml = regex
-      ? highlightMatch(pkt.summary, regex)
-      : escapeHtml(pkt.summary);
-
-    tr.innerHTML =
-      '<td class="col-index">' + pkt.index + '</td>' +
-      '<td class="col-time">' + pkt.relativeTime + '</td>' +
-      '<td class="col-abs-time">' + (pkt.absTime || '') + '</td>' +
-      '<td class="col-type"><span class="type-' + pkt.type + '">' + pkt.type + '</span></td>' +
-      '<td class="col-dir">' + (pkt.direction === 'Send' ? '→' : '←') + '</td>' +
-      '<td class="col-len">' + pkt.length + '</td>' +
-      '<td class="col-summary" title="' + escapeHtml(pkt.summary) + '">' + summaryHtml + '</td>';
+    cols.forEach(function(col) {
+      const td = document.createElement('td');
+      if (col.id === 'summary') {
+        td.title = pkt.summary;
+        td.innerHTML = regex ? highlightMatch(pkt.summary, regex) : escapeHtml(pkt.summary);
+      } else {
+        const val = col.extract(pkt);
+        if (col.id === 'type' || val.toString().indexOf('<') !== -1) {
+          td.innerHTML = val;
+        } else {
+          td.textContent = val;
+        }
+      }
+      tr.appendChild(td);
+    });
 
     tr.addEventListener('click', function() { selectPacket(pkt, tr); });
     fragment.appendChild(tr);
   }
 
-  // Set spacer heights
   topCell.style.height = (start * ROW_HEIGHT) + 'px';
   botCell.style.height = (Math.max(0, total - end) * ROW_HEIGHT) + 'px';
 
-  // Rebuild tbody
   tableBody.innerHTML = '';
   tableBody.appendChild(topSpacer);
   tableBody.appendChild(fragment);
@@ -120,7 +257,6 @@ tableContainer.addEventListener('scroll', function() {
   });
 });
 
-// Resize observer to track viewport changes
 if (typeof ResizeObserver !== 'undefined') {
   new ResizeObserver(function() {
     measureViewport();
@@ -155,31 +291,29 @@ function selectPacket(pkt, tr) {
 
 function renderDetail(pkt) {
   const d = pkt.decoded;
+  const fields = d.fields || [];
   let html = '';
 
+  html += '<div class="detail-header">';
   html += detailField('Index', pkt.index);
   html += detailField('Time', pkt.relativeTime + 's');
   if (pkt.absTime) html += detailField('Absolute Time', pkt.absTime);
-  if (pkt.fileName) html += detailField('File', pkt.fileName);
-  html += detailField('Type', pkt.type);
+  html += detailField('Type', '<span class="type-' + pkt.type + '">' + pkt.type + '</span>');
   html += detailField('Direction', pkt.direction);
   html += detailField('Length', pkt.length + ' bytes');
+  html += '</div>';
 
-  if (d.opcode !== undefined) {
-    html += detailField('Opcode', '0x' + d.opcode.toString(16).padStart(4, '0'));
-    if (d.ogf !== undefined) html += detailField('OGF', d.ogf);
-    if (d.ocf !== undefined) html += detailField('OCF', '0x' + d.ocf.toString(16).padStart(4, '0'));
-  }
-  if (d.eventCode !== undefined) {
-    html += detailField('Event Code', '0x' + d.eventCode.toString(16).padStart(2, '0'));
-  }
-
-  if (d.parameters && Object.keys(d.parameters).length > 0) {
-    html += '<div class="detail-field full-width"><span class="label">Parameters</span><div class="params">';
-    for (const [key, val] of Object.entries(d.parameters)) {
-      html += '<span class="param-key">' + escapeHtml(key) + ':</span><span class="param-val">' + escapeHtml(String(val)) + '</span>';
+  if (fields.length > 0) {
+    html += '<div class="detail-fields">';
+    for (const f of fields) {
+      const indent = f.name.startsWith('  ') ? ' indent' : '';
+      html += '<div class="proto-field' + indent + '">';
+      html += '<span class="pf-name">' + escapeHtml(f.name.trim()) + '</span>';
+      html += '<span class="pf-value">' + escapeHtml(String(f.value)) + '</span>';
+      if (f.raw) html += '<span class="pf-raw">' + escapeHtml(f.raw) + '</span>';
+      html += '</div>';
     }
-    html += '</div></div>';
+    html += '</div>';
   }
 
   html += '<div class="detail-field full-width"><span class="label">Raw Data</span><div class="hex-data">' + escapeHtml(d.rawHex) + '</div></div>';
@@ -211,6 +345,7 @@ export function applyFilter() {
   const typeVal = filterType.value;
   const dirVal = filterDirection.value;
   const searchVal = filterSearch.value.trim();
+  const opcodeVal = filterOpcode.value.trim().replace(/^0x/i, '');
 
   currentRegex = null;
   if (searchVal) {
@@ -222,9 +357,24 @@ export function applyFilter() {
     }
   }
 
+  let opcodeNum = null;
+  if (opcodeVal && /^[0-9a-fA-F]+$/.test(opcodeVal)) {
+    opcodeNum = parseInt(opcodeVal, 16);
+  }
+
   filteredPackets = allPackets.filter(function(pkt) {
     if (typeVal && pkt.type !== typeVal) return false;
     if (dirVal && pkt.direction !== dirVal) return false;
+    if (opcodeNum !== null) {
+      const d = pkt.decoded;
+      if (d.opcode !== undefined) {
+        if (d.opcode !== opcodeNum) return false;
+      } else if (d.eventCode !== undefined) {
+        if (d.eventCode !== opcodeNum) return false;
+      } else {
+        return false;
+      }
+    }
     if (currentRegex) {
       const haystack = stripSpaces(
         pkt.summary + ' ' + pkt.decoded.rawHex + ' ' + pkt.type + ' ' + pkt.index

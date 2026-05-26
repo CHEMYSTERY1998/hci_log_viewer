@@ -45,23 +45,18 @@
       <option value="Send">Send</option>
       <option value="Receive">Receive</option>
     </select>
+    <input type="text" id="filter-opcode" placeholder="Opcode (如 FC57, 0401)...">
     <input type="text" id="filter-search" placeholder="搜索 (支持正则，自动忽略空格)...">
+    <button id="btn-columns">自定义列</button>
     <span id="packet-count"></span>
+    <div id="column-picker" class="hidden">
+      <div id="column-picker-list"></div>
+    </div>
   </section>
 
   <section id="table-container" class="hidden">
     <table id="packet-table">
-      <thead>
-        <tr>
-          <th class="col-index">#</th>
-          <th class="col-time">时间</th>
-          <th class="col-abs-time">绝对时间</th>
-          <th class="col-type">类型</th>
-          <th class="col-dir">方向</th>
-          <th class="col-len">长度</th>
-          <th class="col-summary">摘要</th>
-        </tr>
-      </thead>
+      <thead id="packet-thead"></thead>
       <tbody id="packet-tbody"></tbody>
     </table>
   </section>

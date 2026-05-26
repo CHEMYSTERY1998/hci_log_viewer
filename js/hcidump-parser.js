@@ -109,7 +109,7 @@ export function parseHcidump(text) {
   if (packets.length > 0 && packets[0].timestamp > 0) {
     const base = packets[0].timestamp;
     packets.forEach(function(p) {
-      p.relativeTime = ((p.timestamp - base) / 1000).toFixed(3);
+      p.relativeTime = ((p.timestamp - base) / 1000).toFixed(6);
     });
   }
 

@@ -226,17 +226,78 @@ body {
   min-width: 200px;
 }
 
+#filter-opcode {
+  flex: none !important;
+  width: 130px;
+  min-width: 130px;
+}
+
 #packet-count {
   color: var(--text-dim);
   font-size: 12px;
   white-space: nowrap;
 }
 
+#btn-columns {
+  padding: 5px 10px;
+  background: var(--bg);
+  color: var(--text-dim);
+  border: 1px solid var(--border);
+  border-radius: 4px;
+  cursor: pointer;
+  font-size: 12px;
+  font-family: inherit;
+  white-space: nowrap;
+}
+#btn-columns:hover {
+  border-color: var(--accent);
+  color: var(--accent);
+}
+
+#column-picker {
+  position: absolute;
+  top: 100%;
+  right: 0;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  padding: 8px;
+  z-index: 100;
+  min-width: 140px;
+  box-shadow: 0 4px 12px rgba(0,0,0,0.3);
+}
+
+#column-picker-list {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.col-option {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 3px 6px;
+  font-size: 12px;
+  color: var(--text);
+  cursor: pointer;
+  border-radius: 3px;
+}
+.col-option:hover {
+  background: var(--bg);
+}
+.col-option input {
+  accent-color: var(--accent);
+}
+
+#filter-bar {
+  position: relative;
+}
+
 /* Table */
 #table-container {
   flex: 1;
-  overflow-y: auto;
-  overflow-x: hidden;
+  overflow: auto;
   padding: 0 20px;
 }
 
@@ -329,6 +390,66 @@ mark {
   flex-shrink: 0;
   max-height: 40vh;
   overflow-y: auto;
+}
+
+.detail-header {
+  display: grid;
+  grid-template-columns: 1fr 1fr 1fr;
+  gap: 8px 16px;
+  margin-bottom: 12px;
+  padding-bottom: 10px;
+  border-bottom: 1px solid var(--border);
+}
+
+.detail-fields {
+  margin-bottom: 12px;
+  border: 1px solid var(--border);
+  border-radius: 4px;
+  overflow: hidden;
+}
+
+.proto-field {
+  display: grid;
+  grid-template-columns: 220px 1fr auto;
+  gap: 0;
+  border-bottom: 1px solid var(--border);
+  font-size: 12px;
+}
+
+.proto-field:last-child {
+  border-bottom: none;
+}
+
+.proto-field.indent {
+  background: rgba(137, 180, 250, 0.03);
+}
+
+.proto-field.indent .pf-name {
+  padding-left: 20px;
+  color: var(--text-dim);
+  font-size: 11px;
+}
+
+.pf-name {
+  padding: 4px 10px;
+  color: var(--accent);
+  background: var(--bg);
+  font-weight: 500;
+  white-space: nowrap;
+}
+
+.pf-value {
+  padding: 4px 10px;
+  color: var(--text);
+  word-break: break-all;
+}
+
+.pf-raw {
+  padding: 4px 10px;
+  color: var(--text-dim);
+  font-size: 11px;
+  opacity: 0.7;
+  white-space: nowrap;
 }
 
 #detail-content {

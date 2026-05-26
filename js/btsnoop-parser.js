@@ -30,7 +30,7 @@ export function parseBtsnoop(buffer) {
   const packets = [];
   let offset = BTSNOOP_HEADER_SIZE;
   let index = 0;
-  let firstTimestamp = null;
+  let firstTimestampUsNum = 0;
 
   while (offset + RECORD_HEADER_SIZE <= buffer.byteLength) {
     // Parse record header
@@ -53,9 +53,11 @@ export function parseBtsnoop(buffer) {
     const timestampUs = (BigInt(timestampHigh) << 32n) | BigInt(timestampLow);
     const unixUs = timestampUs - BTSNOOP_EPOCH_US;
     const timestampMs = Number(unixUs / 1000n);
+    const timestampUsNum = Number(unixUs);
 
-    if (firstTimestamp === null) firstTimestamp = timestampMs;
-    const relativeTime = ((timestampMs - firstTimestamp) / 1000).toFixed(3);
+    if (firstTimestampUsNum === 0) firstTimestampUsNum = timestampUsNum;
+    const relativeUs = timestampUsNum - firstTimestampUsNum;
+    const relativeTime = (relativeUs / 1000000).toFixed(6);
 
     // Decode direction and type
     const isReceived = (flags & 0x01) === 1;
@@ -82,13 +84,15 @@ export function parseBtsnoop(buffer) {
     const rawHex = Array.from(hciData).map(b => b.toString(16).padStart(2, '0')).join(' ');
 
     const date = new Date(timestampMs);
+    const usInMs = Number(unixUs % 1000n);
     const absTime = date.getFullYear() + '-' +
       String(date.getMonth() + 1).padStart(2, '0') + '-' +
       String(date.getDate()).padStart(2, '0') + ' ' +
       String(date.getHours()).padStart(2, '0') + ':' +
       String(date.getMinutes()).padStart(2, '0') + ':' +
       String(date.getSeconds()).padStart(2, '0') + '.' +
-      String(date.getMilliseconds()).padStart(3, '0');
+      String(date.getMilliseconds()).padStart(3, '0') +
+      String(usInMs).padStart(3, '0');
 
     packets.push({
       index,

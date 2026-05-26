@@ -433,6 +433,9 @@ mark {
   padding: 12px 20px 16px;
   flex: 1;
   min-height: 0;
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 12px 24px;
 }
 
 .detail-header {
@@ -493,12 +496,6 @@ mark {
   font-size: 11px;
   opacity: 0.7;
   white-space: nowrap;
-}
-
-#detail-content {
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: 12px 24px;
 }
 
 .detail-field {

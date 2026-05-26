@@ -596,6 +596,14 @@ function decodeEvent(data) {
         } else if (cmdKey === '2002' && params.length >= 7) { // Read Buffer Size
           fields.push(field('LE ACL Data Packet Length', (params[4] | (params[5] << 8)), params.slice(4, 6)));
           fields.push(field('Total Num LE ACL Data Packets', params[6], params.slice(6, 7)));
+        } else if (cmdKey === '2037' && params.length >= 8) { // LE_Read_PHY response
+          fields.push(field('Connection Handle', fmtHandle(params, 4), params.slice(4, 6)));
+          const txPhy = params[6];
+          const rxPhy = params[7];
+          const phyNames = { 1: 'LE 1M', 2: 'LE 2M', 3: 'LE Coded' };
+          fields.push(field('TX PHY', (phyNames[txPhy] || 'Reserved (0x' + txPhy.toString(16) + ')'), params.slice(6, 7)));
+          fields.push(field('RX PHY', (phyNames[rxPhy] || 'Reserved (0x' + rxPhy.toString(16) + ')'), params.slice(7, 8)));
+          result.name = 'LE_Read_PHY: TX=' + (phyNames[txPhy] || '?') + ' RX=' + (phyNames[rxPhy] || '?');
         } else if (params.length > 4) {
           fields.push(field('Return Data', fmtHex(params.slice(4)), params.slice(4)));
         }

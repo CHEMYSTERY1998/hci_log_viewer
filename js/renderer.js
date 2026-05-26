@@ -27,6 +27,7 @@ const tableContainer = document.getElementById('table-container');
 const btnColumns = document.getElementById('btn-columns');
 const columnPicker = document.getElementById('column-picker');
 const columnPickerList = document.getElementById('column-picker-list');
+const scrollBackBtn = document.getElementById('scroll-back-btn');
 
 // ── Column definitions ──
 const ALL_COLUMNS = [
@@ -245,6 +246,8 @@ function renderVisible() {
   tableBody.appendChild(topSpacer);
   tableBody.appendChild(fragment);
   tableBody.appendChild(botSpacer);
+
+  updateScrollBackBtn();
 }
 
 // Scroll handler with rAF throttle
@@ -287,6 +290,8 @@ function selectPacket(pkt, tr) {
   if (prev) prev.classList.remove('selected');
   tr.classList.add('selected');
   selectedIndex = pkt.index;
+  scrollBackBtn.textContent = '← #' + pkt.index;
+  scrollBackBtn.classList.remove('visible');
   renderDetail(pkt);
 }
 
@@ -327,6 +332,35 @@ function renderDetail(pkt) {
 
 function detailField(label, value) {
   return '<div class="detail-field"><span class="label">' + escapeHtml(label) + '</span><span class="value">' + value + '</span></div>';
+}
+
+scrollBackBtn.addEventListener('click', function() {
+  if (selectedIndex === -1) return;
+  const idx = filteredPackets.findIndex(function(p) { return p.index === selectedIndex; });
+  if (idx === -1) return;
+  const rowTop = idx * ROW_HEIGHT;
+  const target = rowTop - viewportHeight / 2 + ROW_HEIGHT / 2;
+  tableContainer.scrollTop = Math.max(0, target);
+});
+
+function updateScrollBackBtn() {
+  if (selectedIndex === -1) {
+    scrollBackBtn.classList.remove('visible');
+    return;
+  }
+  const idx = filteredPackets.findIndex(function(p) { return p.index === selectedIndex; });
+  if (idx === -1) {
+    scrollBackBtn.classList.remove('visible');
+    return;
+  }
+  const rowTop = idx * ROW_HEIGHT;
+  const viewTop = scrollTop;
+  const viewBottom = scrollTop + viewportHeight;
+  if (rowTop >= viewTop && rowTop + ROW_HEIGHT <= viewBottom) {
+    scrollBackBtn.classList.remove('visible');
+  } else {
+    scrollBackBtn.classList.add('visible');
+  }
 }
 
 function escapeHtml(str) {
@@ -405,6 +439,7 @@ export function applyFilter() {
   });
 
   selectedIndex = -1;
+  scrollBackBtn.classList.remove('visible');
   lastRenderStart = -1;
   lastRenderEnd = -1;
   scrollTop = 0;

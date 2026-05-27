@@ -829,8 +829,15 @@ function decodeLEMetaEvent(params, fields, parameters) {
             fields.push(field('RSSI [' + i + ']', (rssi > 127 ? rssi - 256 : rssi) + ' dBm'));
           }
           if (off + 2 <= sp.length) {
-            off++; // skip periodic adv interval (2 bytes)
-            off++;
+            const perAdvInt = sp[off] | (sp[off + 1] << 8);
+            fields.push(field('Periodic Adv Interval [' + i + ']', perAdvInt === 0 ? 'None' : perAdvInt * 1.25 + ' ms', sp.slice(off, off + 2)));
+            off += 2;
+          }
+          if (off + 7 <= sp.length) {
+            fields.push(field('Direct Address Type [' + i + ']', ADDR_TYPES[sp[off]] || sp[off], sp.slice(off, off + 1)));
+            const dirAddr = fmtAddr(sp, off + 1);
+            fields.push(field('Direct Address [' + i + ']', dirAddr, sp.slice(off + 1, off + 7)));
+            off += 7;
           }
           if (off + 1 <= sp.length) {
             const dataLen = sp[off++];

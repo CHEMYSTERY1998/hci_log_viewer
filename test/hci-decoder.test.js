@@ -251,6 +251,76 @@ describe('LE Meta Event decoding', () => {
     expect(txPhy).toBeDefined();
     expect(txPhy.value).toBe('LE 1M');
   });
+  it('decodes LE Extended Advertising Report (subevent 0x0D) with direct address and AD data', () => {
+    // Real packet: LE_Extended_Advertising_Report with Service Data (16-bit UUID)
+    const data = new Uint8Array([
+      0x3E, // LE Meta event
+      0x39, // param len (57)
+      0x0D, // subevent: LE Extended Advertising Report
+      0x01, // num reports
+      0x13, 0x00, // event type
+      0x01, // addr type: Random
+      0xAC, 0x5F, 0x10, 0xCB, 0xB5, 0x7B, // addr
+      0x01, // primary PHY: LE 1M
+      0x00, // secondary PHY
+      0xFF, // advertising SID: N/A
+      0x7F, // TX power: N/A
+      0xBA, // RSSI: -70 dBm
+      0x00, 0x00, // periodic adv interval
+      0xFF, // direct addr type
+      0x00, 0x00, 0x00, 0x00, 0x00, 0x00, // direct addr
+      0x1F, // data length: 31
+      // AD structures:
+      0x02, 0x01, 0x02, // Flags: LE General Discoverable
+      0x1B, // length 27
+      0x16, // Service Data (16-bit UUID)
+      0xEE, 0xFD, // UUID: 0xFDEE
+      0x06, 0x05, 0xA8, 0x8E, 0x9A, 0x00, 0x00, 0x00, 0x00, 0x00,
+      0x02, 0x0E, 0x96, 0x16, 0x68, 0x12, 0x50, 0x86, 0x47, 0x79, 0x01, 0x0B, 0x17, 0x02,
+    ]);
+    const pkt = makePacket('Event', data);
+    decodePacket(pkt);
+
+    expect(pkt.decoded.name).toBe('LE_Extended_Advertising_Report');
+    expect(pkt.decoded.subeventCode).toBe(0x0D);
+    const fields = pkt.decoded.fields;
+    expect(fields.find(f => f.name.includes('Peer Address'))).toBeDefined();
+    expect(fields.find(f => f.name.includes('RSSI'))).toBeDefined();
+    expect(fields.find(f => f.name.includes('Direct Address'))).toBeDefined();
+    // AD: Flags
+    expect(fields.find(f => f.name.includes('AD: Flags'))).toBeDefined();
+    // AD: Service Data with UUID 0xFDEE
+    const svcData = fields.find(f => f.name.includes('AD: Service Data'));
+    expect(svcData).toBeDefined();
+    expect(svcData.value.toLowerCase()).toContain('0xfdee');
+  });
+
+  it('decodes LE_Set_Extended_Advertising_Data command (0x2037) with AD parsing', () => {
+    const data = new Uint8Array([
+      0x37, 0x20, // opcode: 0x2037
+      0x20, // param len: 32
+      0x04, // advertising handle
+      0x03, // operation: Complete Data
+      0x01, // fragment preference: May Fragment
+      0x1C, // data length: 28
+      // AD structures:
+      0x1B, // length 27
+      0x16, // Service Data (16-bit UUID)
+      0xEE, 0xFD, // UUID: 0xFDEE
+      0x06, 0x05, 0xA9, 0x8E, 0x9A, 0x00, 0x00, 0x00, 0x00, 0x00,
+      0x00, 0x0E, 0x5E, 0xAF, 0x98, 0x96, 0xC0, 0x25, 0x12, 0x7F, 0x81, 0x6F, 0x33, 0x00,
+    ]);
+    const pkt = makePacket('Command', data);
+    decodePacket(pkt);
+
+    const fields = pkt.decoded.fields;
+    expect(fields.find(f => f.name === 'Advertising Handle')).toBeDefined();
+    expect(fields.find(f => f.name === 'Operation')).toBeDefined();
+    // AD: Service Data with UUID
+    const svcData = fields.find(f => f.name.includes('AD: Service Data'));
+    expect(svcData).toBeDefined();
+    expect(svcData.value.toLowerCase()).toContain('0xfdee');
+  });
 });
 
 describe('ACL decoding', () => {

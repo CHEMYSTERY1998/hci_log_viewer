@@ -256,6 +256,43 @@ function field(name, value, rawBytes) {
   return f;
 }
 
+// Extract UTF-8 strings from raw parameter data
+function extractUtf8Strings(data) {
+  const results = [];
+  let i = 0;
+  while (i < data.length) {
+    // Look for a length byte followed by printable ASCII/UTF-8 content
+    if (i + 2 < data.length) {
+      const len = data[i];
+      if (len >= 4 && i + 1 + len <= data.length) {
+        const slice = data.slice(i + 1, i + 1 + len);
+        let printable = 0;
+        for (let j = 0; j < slice.length; j++) {
+          const b = slice[j];
+          if ((b >= 0x20 && b <= 0x7E) || b === 0x0A || b === 0x0D) printable++;
+        }
+        // At least 60% printable and minimum 4 chars
+        if (printable >= 4 && printable / slice.length >= 0.6) {
+          let text = '';
+          for (let j = 0; j < slice.length; j++) {
+            if (slice[j] === 0) break;
+            text += String.fromCharCode(slice[j]);
+          }
+          text = text.trim();
+          if (text.length >= 4) {
+            const label = 'String @[' + i + '] (len=' + len + ')';
+            results.push({ label, text });
+            i += 1 + len;
+            continue;
+          }
+        }
+      }
+    }
+    i++;
+  }
+  return results.length > 0 ? results : null;
+}
+
 // ── Decode Command ──
 function decodeCommand(data) {
   if (data.length < 3) return { name: 'Command (truncated)', fields: [], parameters: {} };
@@ -493,6 +530,13 @@ function decodeCommand(data) {
     default:
       if (params.length > 0) {
         fields.push(field('Parameters', fmtHex(params), params));
+        const decoded = extractUtf8Strings(params);
+        if (decoded) {
+          decoded.forEach(function(s) {
+            fields.push(field('  Decoded: ' + s.label, s.text));
+          });
+          name = name + ': ' + decoded[0].text;
+        }
       }
       break;
   }

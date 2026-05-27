@@ -298,6 +298,7 @@ function selectPacket(pkt, tr) {
 function renderDetail(pkt) {
   const d = pkt.decoded;
   const fields = d.fields || [];
+  const regex = currentRegex;
   let html = '';
 
   html += '<div class="detail-header">';
@@ -314,15 +315,15 @@ function renderDetail(pkt) {
     for (const f of fields) {
       const indent = f.name.startsWith('  ') ? ' indent' : '';
       html += '<div class="proto-field' + indent + '">';
-      html += '<span class="pf-name">' + escapeHtml(f.name.trim()) + '</span>';
-      html += '<span class="pf-value">' + escapeHtml(String(f.value)) + '</span>';
-      if (f.raw) html += '<span class="pf-raw">' + escapeHtml(f.raw) + '</span>';
+      html += '<span class="pf-name">' + highlightMatch(f.name.trim(), regex) + '</span>';
+      html += '<span class="pf-value">' + highlightMatch(String(f.value), regex) + '</span>';
+      if (f.raw) html += '<span class="pf-raw">' + highlightMatch(f.raw, regex) + '</span>';
       html += '</div>';
     }
     html += '</div>';
   }
 
-  html += '<div class="detail-field full-width"><span class="label">Raw Data</span><div class="hex-data">' + escapeHtml(d.rawHex) + '</div></div>';
+  html += '<div class="detail-field full-width"><span class="label">Raw Data</span><div class="hex-data">' + highlightMatch(d.rawHex, regex) + '</div></div>';
 
   detailContent.innerHTML = html;
   detailTitle.textContent = '#' + pkt.index + ' ' + d.name;

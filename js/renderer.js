@@ -518,6 +518,12 @@ export function applyFilter() {
 
   renderVisible();
   updateCount();
+
+  // Re-render detail panel to update search highlights
+  if (selectedIndex !== -1 && !detailPanel.classList.contains('hidden')) {
+    const pkt = filteredPackets.find(function(p) { return p.index === selectedIndex; });
+    if (pkt) renderDetail(pkt);
+  }
 }
 
 export function getFilteredPackets() {

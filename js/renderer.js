@@ -1,5 +1,7 @@
 // js/renderer.js — virtual scrolling renderer with dynamic columns
 
+import { SCAN_OPCODES, ADV_OPCODES, ADV_REPORT_SUBEVENT } from './hci-analyzer.js';
+
 const ROW_HEIGHT = 25;
 const BUFFER_ROWS = 40;
 
@@ -444,26 +446,11 @@ export function applyFilter() {
     }
   }
 
-  // Scan opcodes: standard + extended + vendor + APCF
-  const SCAN_OPCODES = [
-    0x200A, 0x200B,           // LE_Set_Scan_Parameters, LE_Set_Scan_Enable
-    0x2030, 0x2031,           // LE_Set_Extended_Scan_Parameters, LE_Set_Extended_Scan_Enable
-    0xFC67, 0xFC69,           // LE_Write_Scan_Parameters, LE_Read_Scan_Parameters
-    0xFC77, 0xFC78,           // LE_Write/Read_Extended_Scan_Parameters
-    0xFCAC, 0xFCAD,           // LE_Write/Read_Scan_Parameters_Extended
-    0xFC90,                   // LE_Write_SCAN_Parameters_Extended
-    0xFD57,                   // LE_APCF_Command
-  ];
-  // Advertise opcodes: LE_Set_Extended_Advertising_Data, LE_Set_Extended_Scan_Response_Data
-  const ADV_OPCODES = [
-    0x2037, 0x2038,
-  ];
-
   let actionOpcodes = null;
   let actionSubevent = null;
   if (actionVal === 'scan-all') actionOpcodes = SCAN_OPCODES;
   else if (actionVal === 'adv-all') actionOpcodes = ADV_OPCODES;
-  else if (actionVal === 'adv-report') actionSubevent = 0x0D;
+  else if (actionVal === 'adv-report') actionSubevent = ADV_REPORT_SUBEVENT;
 
   filteredPackets = allPackets.filter(function(pkt) {
     if (typeVal && pkt.type !== typeVal) return false;

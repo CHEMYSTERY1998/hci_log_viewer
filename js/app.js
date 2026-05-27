@@ -1,8 +1,6 @@
 // js/app.js
 
-import { parseBtsnoop, isBtsnoopFile } from './btsnoop-parser.js';
-import { parseHcidump, isHcidumpText } from './hcidump-parser.js';
-import { decodePacket } from './hci-decoder.js';
+import { loadHCIFromFile } from './hci-analyzer.js';
 import { setPackets, applyFilter, getFilteredPackets } from './renderer.js';
 import { exportJSON, exportCSV } from './exporter.js';
 
@@ -144,29 +142,13 @@ async function loadFile(file) {
   if (pendingFiles.has(file.name)) return;
   pendingFiles.add(file.name);
 
-  var packets;
-
   try {
-    var buffer = await file.arrayBuffer();
+    var result = await loadHCIFromFile(file);
+    var packets = result.packets;
 
-    if (isBtsnoopFile(buffer)) {
-      packets = parseBtsnoop(buffer);
-    } else {
-      var text = await file.text();
-      if (isHcidumpText(text)) {
-        packets = parseHcidump(text);
-      } else {
-        pendingFiles.delete(file.name);
-        alert('无法识别的日志格式: ' + file.name);
-        return;
-      }
-    }
-
-    // Decode all packets
+    // Re-assign global indices (loadHCIFromFile assigns per-file 1-based)
     packets.forEach(function(pkt) {
       pkt.index = ++globalIndex;
-      pkt.fileName = file.name;
-      decodePacket(pkt);
     });
 
     fileEntries.push({

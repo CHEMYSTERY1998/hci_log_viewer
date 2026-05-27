@@ -271,17 +271,67 @@ if (typeof ResizeObserver !== 'undefined') {
 
 function highlightMatch(text, regex) {
   if (!regex) return escapeHtml(text);
-  let result = '';
-  let lastIdx = 0;
   regex.lastIndex = 0;
-  let match;
-  while ((match = regex.exec(text)) !== null) {
-    if (match[0].length === 0) { regex.lastIndex++; continue; }
-    result += escapeHtml(text.slice(lastIdx, match.index));
-    result += '<mark>' + escapeHtml(match[0]) + '</mark>';
-    lastIdx = regex.lastIndex;
+
+  // Try direct match first
+  regex.lastIndex = 0;
+  if (regex.test(text)) {
+    regex.lastIndex = 0;
+    let result = '';
+    let lastIdx = 0;
+    let match;
+    while ((match = regex.exec(text)) !== null) {
+      if (match[0].length === 0) { regex.lastIndex++; continue; }
+      result += escapeHtml(text.slice(lastIdx, match.index));
+      result += '<mark>' + escapeHtml(match[0]) + '</mark>';
+      lastIdx = regex.lastIndex;
+    }
+    result += escapeHtml(text.slice(lastIdx));
+    return result;
   }
-  result += escapeHtml(text.slice(lastIdx));
+
+  // Fallback: strip spaces from text, find match positions, then map back to original text
+  var stripped = stripSpaces(text);
+  var needle = stripSpaces(regex.source);
+  try {
+    var strippedRegex = new RegExp(needle, 'gi');
+  } catch (e) {
+    return escapeHtml(text);
+  }
+  strippedRegex.lastIndex = 0;
+  var strippedMatch = strippedRegex.exec(stripped);
+  if (!strippedMatch) return escapeHtml(text);
+
+  // Map stripped positions back to original positions
+  var spaceMap = []; // spaceMap[i] = position in original text for stripped position i
+  var oi = 0;
+  for (var si = 0; si < stripped.length; si++) {
+    while (oi < text.length && /\s/.test(text[oi])) oi++;
+    spaceMap[si] = oi;
+    oi++;
+  }
+
+  // Collect all match ranges in original text
+  var ranges = [];
+  strippedRegex.lastIndex = 0;
+  while ((strippedMatch = strippedRegex.exec(stripped)) !== null) {
+    if (strippedMatch[0].length === 0) { strippedRegex.lastIndex++; continue; }
+    var sStart = spaceMap[strippedMatch.index];
+    var sEnd = spaceMap[strippedMatch.index + strippedMatch[0].length - 1] + 1;
+    ranges.push([sStart, sEnd]);
+  }
+
+  if (ranges.length === 0) return escapeHtml(text);
+
+  // Build result with <mark> tags at original positions
+  var result = '';
+  var last = 0;
+  for (var ri = 0; ri < ranges.length; ri++) {
+    result += escapeHtml(text.slice(last, ranges[ri][0]));
+    result += '<mark>' + escapeHtml(text.slice(ranges[ri][0], ranges[ri][1])) + '</mark>';
+    last = ranges[ri][1];
+  }
+  result += escapeHtml(text.slice(last));
   return result;
 }
 

@@ -1,6 +1,6 @@
 // js/renderer.js — virtual scrolling renderer with dynamic columns
 
-import { SCAN_OPCODES, ADV_OPCODES, ADV_REPORT_SUBEVENT } from './hci-analyzer.js';
+import { SCAN_OPCODES, ADV_OPCODES, ADV_REPORT_SUBEVENT, NAME_OPCODES, NAME_EVENT_CODE } from './hci-analyzer.js';
 
 const ROW_HEIGHT = 25;
 const BUFFER_ROWS = 40;
@@ -449,10 +449,12 @@ export function applyFilter() {
   let actionOpcodes = null;
   let actionSubevent = null;
   let actionSoftbus = false;
+  let actionName = false;
   if (actionVal === 'scan-all') actionOpcodes = SCAN_OPCODES;
   else if (actionVal === 'adv-all') actionOpcodes = ADV_OPCODES;
   else if (actionVal === 'adv-report') actionSubevent = ADV_REPORT_SUBEVENT;
   else if (actionVal === 'softbus') actionSoftbus = true;
+  else if (actionVal === 'name') actionName = true;
 
   filteredPackets = allPackets.filter(function(pkt) {
     if (typeVal && pkt.type !== typeVal) return false;
@@ -478,6 +480,10 @@ export function applyFilter() {
           return (f.name && f.name.includes('Service UUID') && f.value && f.value.includes('0xfe35'));
         });
       if (!hasSoftbus) return false;
+    }
+    if (actionName) {
+      if (!NAME_OPCODES.includes(pkt.decoded.opcode) &&
+          !(pkt.type === 'Event' && pkt.decoded.eventCode === NAME_EVENT_CODE)) return false;
     }
     if (currentRegex) {
       const haystack = stripSpaces(

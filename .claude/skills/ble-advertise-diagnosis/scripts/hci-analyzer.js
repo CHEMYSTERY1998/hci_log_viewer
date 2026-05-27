@@ -42,6 +42,16 @@ export const SOFTBUS_SUB_TYPES = {
   '0x0106': '碰一碰',
 };
 
+export const NAME_OPCODES = [
+  0x0052,  // Write_Local_Name (vendor)
+  0x0C0D,  // Write_Local_Name
+  0x0C0E,  // Read_Local_Name
+  0x0419,  // Remote_Name_Request
+  0x041A,  // Remote_Name_Request_Cancel
+];
+
+export const NAME_EVENT_CODE = 0x07; // Remote_Name_Request_Complete
+
 // ── Load & parse ──
 
 /**
@@ -156,6 +166,20 @@ export function filterSoftbus(packets) {
              (name.includes('Manufacturer') && value.toLowerCase().includes('0x027d')) ||
              (name.includes('Service UUID') && value.toLowerCase().includes('0xfe35'));
     });
+  });
+}
+
+/**
+ * Filter packets related to device name operations.
+ * Matches: Write/Read Local Name commands, Remote Name Request commands and response events.
+ * @param {Array} packets
+ * @returns {Array}
+ */
+export function filterName(packets) {
+  return packets.filter(function(pkt) {
+    if (NAME_OPCODES.includes(pkt.decoded.opcode)) return true;
+    if (pkt.type === 'Event' && pkt.decoded.eventCode === NAME_EVENT_CODE) return true;
+    return false;
   });
 }
 

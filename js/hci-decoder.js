@@ -33,6 +33,7 @@ const HCI_COMMANDS = {
   '0C01': 'Set_Event_Mask', '0C03': 'Reset', '0C05': 'Set_Event_Filter',
   '0C08': 'Read_PIN_Type', '0C0A': 'Delete_Stored_Link_Key',
   '0C0D': 'Write_Local_Name', '0C0E': 'Read_Local_Name',
+  '0052': 'Write_Local_Name',
   '0C13': 'Read_Page_Timeout', '0C14': 'Write_Page_Timeout',
   '0C24': 'Write_Inquiry_Mode', '0C2B': 'Write_Simple_Pairing_Mode',
   '0C45': 'Read_LE_Host_Support', '0C46': 'Write_LE_Host_Support',

@@ -61,7 +61,7 @@ const HCI_COMMANDS = {
   '2030': 'LE_Set_Extended_Scan_Parameters',
   '2031': 'LE_Set_Extended_Scan_Enable',
   '2032': 'LE_Extended_Create_Connection',
-  '2037': 'LE_Read_PHY', '2038': 'LE_Set_Extended_Scan_Response_Data', '2039': 'LE_Set_PHY',
+  '2037': 'LE_Set_Extended_Advertising_Data', '2038': 'LE_Set_Extended_Scan_Response_Data', '2039': 'LE_Set_PHY',
   '2042': 'LE_Set_Privacy_Mode',
   '204D': 'LE_Add_Device_To_Resolving_List',
   '204F': 'LE_Clear_Resolving_List',
@@ -429,12 +429,25 @@ function decodeCommand(data) {
       }
       break;
 
-    case '2037': // LE_Read_PHY
-      if (params.length >= 2) {
-        const handle = getHandleVal(params, 0);
-        fields.push(field('Connection Handle', fmtHandle(params, 0), params.slice(0, 2)));
-        parameters['Connection Handle'] = '0x' + handle.toString(16).padStart(4, '0');
-        name = 'LE_Read_PHY: Handle=' + fmtHandle(params, 0);
+    case '2037': // LE_Set_Extended_Advertising_Data
+      if (params.length >= 4) {
+        const advHandle = params[0];
+        const operation = params[1];
+        const fragPref = params[2];
+        const dataLen = params[3];
+        const operationNames = ['Intermediate Fragment', 'First Fragment', 'Last Fragment', 'Complete Data'];
+        const fragPrefNames = ['Should Not Fragment', 'May Fragment'];
+
+        fields.push(field('Advertising Handle', advHandle, params.slice(0, 1)));
+        fields.push(field('Operation', (operationNames[operation] || 'Reserved (' + operation + ')'), params.slice(1, 2)));
+        fields.push(field('Fragment Preference', (fragPrefNames[fragPref] || 'Reserved (' + fragPref + ')'), params.slice(2, 3)));
+        fields.push(field('Advertising Data Length', dataLen, params.slice(3, 4)));
+
+        if (params.length > 4 && dataLen > 0) {
+          const advData = params.slice(4, 4 + dataLen);
+          fields.push(field('Advertising Data', fmtHex(advData), advData));
+          parseADStructures(advData, fields);
+        }
       }
       break;
 
@@ -596,14 +609,8 @@ function decodeEvent(data) {
         } else if (cmdKey === '2002' && params.length >= 7) { // Read Buffer Size
           fields.push(field('LE ACL Data Packet Length', (params[4] | (params[5] << 8)), params.slice(4, 6)));
           fields.push(field('Total Num LE ACL Data Packets', params[6], params.slice(6, 7)));
-        } else if (cmdKey === '2037' && params.length >= 8) { // LE_Read_PHY response
-          fields.push(field('Connection Handle', fmtHandle(params, 4), params.slice(4, 6)));
-          const txPhy = params[6];
-          const rxPhy = params[7];
-          const phyNames = { 1: 'LE 1M', 2: 'LE 2M', 3: 'LE Coded' };
-          fields.push(field('TX PHY', (phyNames[txPhy] || 'Reserved (0x' + txPhy.toString(16) + ')'), params.slice(6, 7)));
-          fields.push(field('RX PHY', (phyNames[rxPhy] || 'Reserved (0x' + rxPhy.toString(16) + ')'), params.slice(7, 8)));
-          result.name = 'LE_Read_PHY: TX=' + (phyNames[txPhy] || '?') + ' RX=' + (phyNames[rxPhy] || '?');
+        } else if (cmdKey === '2037' && params.length >= 5) { // LE_Set_Extended_Advertising_Data response
+          fields.push(field('Advertising Handle', params[4], params.slice(4, 5)));
         } else if (params.length > 4) {
           fields.push(field('Return Data', fmtHex(params.slice(4)), params.slice(4)));
         }

@@ -483,7 +483,9 @@ mark {
 .pf-value {
   padding: 4px 10px;
   color: var(--text);
-  word-break: break-all;
+  word-break: break-word;
+  overflow-wrap: break-word;
+  min-width: 0;
 }
 
 .pf-raw {
@@ -491,7 +493,10 @@ mark {
   color: var(--text-dim);
   font-size: 11px;
   opacity: 0.7;
-  white-space: nowrap;
+  word-break: break-word;
+  overflow-wrap: break-word;
+  min-width: 0;
+  max-width: 200px;
 }
 
 .detail-field {

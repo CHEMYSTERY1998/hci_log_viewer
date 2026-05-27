@@ -448,9 +448,11 @@ export function applyFilter() {
 
   let actionOpcodes = null;
   let actionSubevent = null;
+  let actionSoftbus = false;
   if (actionVal === 'scan-all') actionOpcodes = SCAN_OPCODES;
   else if (actionVal === 'adv-all') actionOpcodes = ADV_OPCODES;
   else if (actionVal === 'adv-report') actionSubevent = ADV_REPORT_SUBEVENT;
+  else if (actionVal === 'softbus') actionSoftbus = true;
 
   filteredPackets = allPackets.filter(function(pkt) {
     if (typeVal && pkt.type !== typeVal) return false;
@@ -460,6 +462,22 @@ export function applyFilter() {
     }
     if (actionSubevent !== null) {
       if (pkt.decoded.subeventCode !== actionSubevent) return false;
+    }
+    if (actionSoftbus) {
+      // Match packets with SoftBus AD structures:
+      // Service Data UUID 0xFDEE, Manufacturer Data company 0x027D, or Service UUID 0xFE35
+      const fields = pkt.decoded.fields || [];
+      const params = pkt.decoded.parameters || {};
+      const hasSoftbus = params._softbusType ||
+        fields.some(function(f) {
+          return (f.name && f.name.includes('AD: 软总线业务')) ||
+                 (f.name && f.name.includes('Service Data') && f.value && f.value.includes('0xfdee')) ||
+                 (f.name && f.name.includes('Manufacturer') && f.value && f.value.includes('0x027d'));
+        }) ||
+        fields.some(function(f) {
+          return (f.name && f.name.includes('Service UUID') && f.value && f.value.includes('0xfe35'));
+        });
+      if (!hasSoftbus) return false;
     }
     if (currentRegex) {
       const haystack = stripSpaces(

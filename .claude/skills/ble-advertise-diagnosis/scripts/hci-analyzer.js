@@ -24,6 +24,24 @@ export const ADV_OPCODES = [
 
 export const ADV_REPORT_SUBEVENT = 0x0D; // LE_Extended_Advertising_Report
 
+// ── SoftBus constants ──
+
+export const SOFTBUS_SERVICE_DATA_UUID = 0xFDEE;
+export const SOFTBUS_COMPANY_ID = 0x027D;
+export const SOFTBUS_SERVICE_UUID = 0xFE35;
+
+export const SOFTBUS_SUB_TYPES = {
+  '0x0605': '组网心跳',
+  '0x0620': 'Burst广播',
+  '0x0405': '分布式发现',
+  '0x0101': '靠近发现',
+  '0x0102': '虚连接',
+  '0x0103': 'HMS NearBy',
+  '0x0104': '扫描发现',
+  '0x0105': '分布式发现',
+  '0x0106': '碰一碰',
+};
+
 // ── Load & parse ──
 
 /**
@@ -117,6 +135,28 @@ export function filterAdvertise(packets) {
  */
 export function filterAdvReport(packets) {
   return packets.filter(p => p.decoded.subeventCode === ADV_REPORT_SUBEVENT);
+}
+
+/**
+ * Filter packets containing SoftBus AD structures.
+ * Matches: Service Data UUID 0xFDEE, Manufacturer Data company 0x027D, Service UUID 0xFE35.
+ * @param {Array} packets
+ * @returns {Array}
+ */
+export function filterSoftbus(packets) {
+  return packets.filter(function(pkt) {
+    const fields = pkt.decoded.fields || [];
+    const params = pkt.decoded.parameters || {};
+    if (params._softbusType) return true;
+    return fields.some(function(f) {
+      const name = f.name || '';
+      const value = f.value || '';
+      return name.includes('AD: 软总线业务') ||
+             (name.includes('Service Data') && value.toLowerCase().includes('0xfdee')) ||
+             (name.includes('Manufacturer') && value.toLowerCase().includes('0x027d')) ||
+             (name.includes('Service UUID') && value.toLowerCase().includes('0xfe35'));
+    });
+  });
 }
 
 /**

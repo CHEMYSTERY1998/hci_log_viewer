@@ -8,8 +8,10 @@ import { resolve } from 'path';
 
 import {
   loadHCI, filterScan, filterAdvertise, filterAdvReport,
-  filterPackets, getPacketDetail, packetsToJSON,
-  SCAN_OPCODES, ADV_OPCODES, ADV_REPORT_SUBEVENT
+  filterPackets, filterSoftbus, getPacketDetail, packetsToJSON,
+  SCAN_OPCODES, ADV_OPCODES, ADV_REPORT_SUBEVENT,
+  SOFTBUS_SERVICE_DATA_UUID, SOFTBUS_COMPANY_ID, SOFTBUS_SERVICE_UUID,
+  SOFTBUS_SUB_TYPES
 } from './hci-analyzer.js';
 
 // ── CLI argument parsing ──
@@ -22,13 +24,18 @@ function parseArgs(argv) {
   for (let i = 0; i < args.length; i++) {
     if (args[i] === '--config' && i + 1 < args.length) {
       configPath = args[++i];
+    } else if (args[i] === ':::') {
+      files.push(':::');
     } else if (!args[i].startsWith('-')) {
       files.push(args[i]);
     }
   }
 
   if (files.length < 1) {
-    console.error('Usage: node ble-diagnose.js [--config config.json] <log1> [log2]');
+    console.error('Usage: node ble-diagnose.js [--config config.json] <files...> [::: <files...>]');
+    console.error('');
+    console.error('单端分析: node ble-diagnose.js file1.log [file2.log ...]');
+    console.error('双端分析: node ble-diagnose.js sideA_1.log [sideA_2.log ...] ::: sideB_1.log [sideB_2.log ...]');
     process.exit(1);
   }
 
@@ -555,6 +562,76 @@ function detectBusinessFormats(txAnalysis, rxAnalysis) {
   };
 }
 
+// ── SoftBus analysis ──
+
+function analyzeSoftbus(packets) {
+  const softbusPkts = filterSoftbus(packets);
+  if (softbusPkts.length === 0) return null;
+
+  const subTypeCounts = {};
+  const addressSet = new Set();
+  let firstTime = null, lastTime = null;
+
+  softbusPkts.forEach(function(pkt) {
+    const params = pkt.decoded.parameters || {};
+    const fields = pkt.decoded.fields || [];
+
+    // Extract sub-business type
+    const bizName = params._softbusType || null;
+    if (bizName) {
+      subTypeCounts[bizName] = (subTypeCounts[bizName] || 0) + 1;
+    }
+
+    // Extract peer address from reports
+    const peerAddr = params['Peer Address'] || params['BD_ADDR'] || '';
+    if (peerAddr) addressSet.add(peerAddr);
+
+    // Track time range
+    const t = pkt.absTime;
+    if (t) {
+      if (!firstTime || t < firstTime) firstTime = t;
+      if (!lastTime || t > lastTime) lastTime = t;
+    }
+  });
+
+  // Extract detailed AD structures from each softbus packet
+  const details = softbusPkts.map(function(pkt) {
+    const params = pkt.decoded.parameters || {};
+    const fields = pkt.decoded.fields || [];
+    const adStructures = [];
+
+    for (const f of fields) {
+      const name = (f.name || '').trim();
+      if (name.startsWith('AD:')) {
+        adStructures.push({ type: name.replace(/^AD:\s*/, ''), value: String(f.value), raw: f.raw || null });
+      }
+    }
+
+    return {
+      index: pkt.index,
+      time: pkt.absTime,
+      relativeTime: pkt.relativeTime,
+      type: pkt.type,
+      direction: pkt.direction,
+      name: pkt.decoded.name || '',
+      summary: pkt.summary || '',
+      softbusType: params._softbusType || null,
+      peerAddress: params['Peer Address'] || params['BD_ADDR'] || '',
+      adStructures: adStructures,
+      rssi: fields.find(function(f) { return f.name && f.name.includes('RSSI') && !f.name.startsWith(' '); })?.value || null
+    };
+  });
+
+  return {
+    totalCount: softbusPkts.length,
+    uniqueAddresses: Array.from(addressSet),
+    firstTime: firstTime,
+    lastTime: lastTime,
+    subTypeDistribution: subTypeCounts,
+    details: details
+  };
+}
+
 // ── Diagnosis generation ──
 
 function generateDiagnosis(roleResult, rxAnalysis, txAnalysis, correlation) {
@@ -719,89 +796,194 @@ function analyzeSingleFile(logData) {
   };
 }
 
-// ── Main ──
+// ── Merge multiple log files into one packet array ──
 
-function main() {
-  const { files, configPath } = parseArgs(process.argv);
+function loadAndMergeFiles(files) {
+  let allPackets = [];
+  let format = 'unknown';
+  const fileInfos = [];
 
-  if (files.length === 1) {
-    // Single file mode
-    const logData = loadLogFile(files[0]);
-    const report = analyzeSingleFile(logData);
-    console.log(JSON.stringify(report, null, 2));
-    return;
+  for (const f of files) {
+    const logData = loadLogFile(f);
+    const info = {
+      path: resolve(f),
+      packetCount: logData.packets.length,
+      format: logData.format,
+      timeRange: getTimeRange(logData.packets)
+    };
+    fileInfos.push(info);
+    if (format === 'unknown') format = logData.format;
+
+    // Re-index to avoid collisions across files
+    logData.packets.forEach(function(pkt) {
+      pkt.index = allPackets.length + 1;
+    });
+    allPackets = allPackets.concat(logData.packets);
   }
 
-  // Two file mode
-  const logA = loadLogFile(files[0]);
-  const logB = loadLogFile(files[1]);
+  // Sort by timestamp to get correct chronological order
+  allPackets.sort(function(a, b) { return (a.timestamp || 0) - (b.timestamp || 0); });
 
-  const fileInfoA = {
-    path: resolve(files[0]),
-    packetCount: logA.packets.length,
-    format: logA.format,
-    timeRange: getTimeRange(logA.packets)
-  };
-  const fileInfoB = {
-    path: resolve(files[1]),
-    packetCount: logB.packets.length,
-    format: logB.format,
-    timeRange: getTimeRange(logB.packets)
-  };
+  // Re-index after sort
+  allPackets.forEach(function(pkt, i) { pkt.index = i + 1; });
 
-  // Identify roles
-  const roleA = identifyRole(logA.packets);
-  const roleB = identifyRole(logB.packets);
+  // Recalculate relative times
+  if (allPackets.length > 0) {
+    const baseTs = allPackets[0].timestamp || 0;
+    allPackets.forEach(function(pkt) {
+      pkt.relativeTime = ((pkt.timestamp || 0) - baseTs) / 1000000;
+      pkt.relativeTime = pkt.relativeTime.toFixed(6);
+    });
+  }
+
+  return { packets: allPackets, format, fileInfos };
+}
+
+// ── Single-side analysis (one device, possibly multiple files) ──
+
+function analyzeSingleSide(mergedData) {
+  const packets = mergedData.packets;
+  const role = identifyRole(packets);
+
+  const rxAnalysis = analyzeReceiver(packets);
+  const txAnalysis = analyzeTransmitter(packets);
+  const connEvents = findConnectionEvents(packets);
+  const businessIdentifiers = detectBusinessFormats(txAnalysis, rxAnalysis);
+  const correlation = correlateDevices(txAnalysis, rxAnalysis);
+  const softbusAnalysis = analyzeSoftbus(packets);
+
+  const issues = [];
+  const warnings = [];
+
+  const hasRxBehavior = rxAnalysis.advertisingReports.totalCount > 0 || rxAnalysis.scanConfiguration.apcfEnabled || rxAnalysis.scanConfiguration.scanEnableEvents.length > 0;
+  const hasTxBehavior = txAnalysis.advertisingConfiguration.advertisingData.length > 0 || txAnalysis.advertisingConfiguration.advertisingEnableEvents.length > 0;
+
+  if (hasTxBehavior) {
+    if (txAnalysis.advertisingConfiguration.advertisingData.length === 0) {
+      issues.push('未发送任何广播数据（未找到 LE_Set_Extended_Advertising_Data 命令）');
+    }
+    if (txAnalysis.advEnableTime === null && txAnalysis.advertisingConfiguration.advertisingData.length > 0) {
+      issues.push('设置了广播数据但从未启用广播');
+    }
+    if (txAnalysis.advDisableTime) {
+      warnings.push('广播在 ' + txAnalysis.advDisableTime + ' 被停止');
+    }
+  }
+
+  if (hasRxBehavior) {
+    if (rxAnalysis.advertisingReports.totalCount === 0) {
+      if (!rxAnalysis.scanConfiguration.apcfEnabled) {
+        issues.push('未收到广播上报，且未配置 APCF 扫描过滤器');
+      } else {
+        issues.push('已配置 APCF 过滤器但未收到广播上报');
+      }
+      if (rxAnalysis.scanConfiguration.scanEnableEvents.length === 0) {
+        issues.push('未找到扫描启用命令 — 可能未启动扫描');
+      }
+    }
+    if (rxAnalysis.advertisingReports.gaps.length > 0) {
+      for (const gap of rxAnalysis.advertisingReports.gaps) {
+        warnings.push('#' + gap.afterIndex + ' 与 #' + gap.beforeIndex + ' 之间有 ' + gap.gapMs + 'ms 间隔');
+      }
+    }
+  }
+
+  if (hasRxBehavior && hasTxBehavior && correlation.unmatchedTransmitterData.length > 0 && correlation.dataMatch.length === 0) {
+    warnings.push('本设备发送了广播数据但自身未收到匹配的广播上报');
+  }
+
+  let roleDescription;
+  if (hasRxBehavior && hasTxBehavior) roleDescription = 'dual';
+  else if (hasRxBehavior) roleDescription = 'receiver';
+  else if (hasTxBehavior) roleDescription = 'transmitter';
+  else roleDescription = 'unknown';
+
+  let summary;
+  if (issues.length > 0) {
+    summary = '发现以下问题: ' + issues.join('; ');
+  } else if (roleDescription === 'unknown') {
+    summary = '未检测到广播相关活动';
+  } else {
+    const parts = [];
+    if (hasRxBehavior) parts.push('收到 ' + rxAnalysis.advertisingReports.totalCount + ' 个广播上报');
+    if (hasTxBehavior) parts.push('发送 ' + txAnalysis.advertisingConfiguration.advertisingData.length + ' 次广播数据');
+    summary = '分析完成: ' + parts.join('，') + '，未发现明显问题';
+  }
+
+  return {
+    mode: 'single-side',
+    role: roleDescription,
+    roleEvidence: role.evidence || '无广播相关活动',
+    hasReceiverBehavior: hasRxBehavior,
+    hasTransmitterBehavior: hasTxBehavior,
+    files: mergedData.fileInfos,
+    packetCount: packets.length,
+    format: mergedData.format,
+    timeRange: getTimeRange(packets),
+    connectionEvents: connEvents,
+    receiver: hasRxBehavior ? rxAnalysis : null,
+    transmitter: hasTxBehavior ? txAnalysis : null,
+    correlation: correlation,
+    businessIdentifiers: businessIdentifiers,
+    softbus: softbusAnalysis,
+    diagnosis: { summary, issues, warnings }
+  };
+}
+
+// ── Dual-side analysis (two devices, each possibly multiple files) ──
+
+function analyzeDualSide(sideA, sideB) {
+  const roleA = identifyRole(sideA.packets);
+  const roleB = identifyRole(sideB.packets);
 
   let receiverPackets, transmitterPackets, receiverLabel, transmitterLabel;
+  let receiverFiles, transmitterFiles;
 
   if (roleA.role === 'receiver' || (roleA.role !== 'transmitter' && roleA.score >= roleB.score)) {
-    receiverPackets = logA.packets;
-    transmitterPackets = logB.packets;
-    receiverLabel = 'fileA';
-    transmitterLabel = 'fileB';
+    receiverPackets = sideA.packets;
+    transmitterPackets = sideB.packets;
+    receiverLabel = 'sideA';
+    transmitterLabel = 'sideB';
+    receiverFiles = sideA.fileInfos;
+    transmitterFiles = sideB.fileInfos;
   } else {
-    receiverPackets = logB.packets;
-    transmitterPackets = logA.packets;
-    receiverLabel = 'fileB';
-    transmitterLabel = 'fileA';
+    receiverPackets = sideB.packets;
+    transmitterPackets = sideA.packets;
+    receiverLabel = 'sideB';
+    transmitterLabel = 'sideA';
+    receiverFiles = sideB.fileInfos;
+    transmitterFiles = sideA.fileInfos;
   }
 
-  // Time sync
   const rxConns = findConnectionEvents(receiverPackets);
   const txConns = findConnectionEvents(transmitterPackets);
   const timeSync = computeTimeSync(rxConns, txConns);
 
-  // Analyze each side
   const rxAnalysis = analyzeReceiver(receiverPackets);
   const txAnalysis = analyzeTransmitter(transmitterPackets);
-
-  // Cross-device correlation
   const correlation = correlateDevices(txAnalysis, rxAnalysis);
-
-  // Business identifiers
   const businessIdentifiers = detectBusinessFormats(txAnalysis, rxAnalysis);
-
-  // Diagnosis
+  const softbusRx = analyzeSoftbus(receiverPackets);
+  const softbusTx = analyzeSoftbus(transmitterPackets);
   const diagnosis = generateDiagnosis(
     { receiver: receiverLabel, transmitter: transmitterLabel },
     rxAnalysis, txAnalysis, correlation
   );
 
-  // Build role assignment evidence
-  const evidence = 'fileA: ' + roleA.evidence + '; fileB: ' + roleB.evidence;
+  const evidence = 'sideA: ' + roleA.evidence + '; sideB: ' + roleB.evidence;
 
-  // Output
-  const report = {
-    mode: 'dual',
+  return {
+    mode: 'dual-side',
     version: 1,
-    files: {
-      fileA: fileInfoA,
-      fileB: fileInfoB
+    sides: {
+      sideA: { files: sideA.fileInfos, packetCount: sideA.packets.length, format: sideA.format, timeRange: getTimeRange(sideA.packets) },
+      sideB: { files: sideB.fileInfos, packetCount: sideB.packets.length, format: sideB.format, timeRange: getTimeRange(sideB.packets) }
     },
     roleAssignment: {
       receiver: receiverLabel,
       transmitter: transmitterLabel,
+      receiverFiles: receiverFiles.map(f => f.path),
+      transmitterFiles: transmitterFiles.map(f => f.path),
       confidence: roleA.role !== 'unknown' || roleB.role !== 'unknown' ? 'high' : 'low',
       evidence: evidence
     },
@@ -810,10 +992,41 @@ function main() {
     transmitter: txAnalysis,
     correlation: correlation,
     businessIdentifiers: businessIdentifiers,
+    softbus: { receiver: softbusRx, transmitter: softbusTx },
     diagnosis: diagnosis
   };
+}
 
-  console.log(JSON.stringify(report, null, 2));
+// ── Main ──
+
+function main() {
+  const { files, configPath } = parseArgs(process.argv);
+
+  // Find the separator: ":::" splits files into two groups (side A and side B)
+  const sepIdx = files.indexOf(':::');
+
+  if (sepIdx === -1) {
+    // No separator: all files belong to one side (single-side mode)
+    const merged = loadAndMergeFiles(files);
+    const report = analyzeSingleSide(merged);
+    console.log(JSON.stringify(report, null, 2));
+  } else {
+    // "--" separator: files before it = side A, files after it = side B
+    const sideAFiles = files.slice(0, sepIdx);
+    const sideBFiles = files.slice(sepIdx + 1);
+
+    if (sideAFiles.length === 0 || sideBFiles.length === 0) {
+      console.error('Error: ":::" 分隔符两侧都需要至少一个文件');
+      console.error('Usage: node ble-diagnose.js <sideA_files...> ::: <sideB_files...>');
+      console.error('       node ble-diagnose.js <single_side_files...>');
+      process.exit(1);
+    }
+
+    const sideA = loadAndMergeFiles(sideAFiles);
+    const sideB = loadAndMergeFiles(sideBFiles);
+    const report = analyzeDualSide(sideA, sideB);
+    console.log(JSON.stringify(report, null, 2));
+  }
 }
 
 function getTimeRange(packets) {

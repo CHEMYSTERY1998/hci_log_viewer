@@ -1,8 +1,10 @@
 import { describe, it, expect } from 'vitest';
 import {
   loadHCI, filterScan, filterAdvertise, filterAdvReport,
-  filterPackets, getPacketDetail, packetsToJSON,
-  SCAN_OPCODES, ADV_OPCODES, ADV_REPORT_SUBEVENT
+  filterPackets, filterSoftbus, getPacketDetail, packetsToJSON,
+  SCAN_OPCODES, ADV_OPCODES, ADV_REPORT_SUBEVENT,
+  SOFTBUS_SERVICE_DATA_UUID, SOFTBUS_COMPANY_ID, SOFTBUS_SERVICE_UUID,
+  SOFTBUS_SUB_TYPES
 } from '../js/hci-analyzer.js';
 import { decodePacket } from '../js/hci-decoder.js';
 
@@ -295,5 +297,126 @@ describe('time sync via connection events', () => {
       return p.type === 'Event' && (p.decoded.subeventCode === 0x01 || p.decoded.subeventCode === 0x0A);
     });
     expect(connEvents.length).toBe(1);
+  });
+});
+
+// ── SoftBus tests ──
+
+function makeSoftbusAdvDataPkt(subBizBytes) {
+  // LE_Set_Extended_Advertising_Data with Service Data UUID 0xFDEE
+  const adData = [0xEE, 0xFD, ...subBizBytes, 0x00, 0x00];
+  const adStruct = [adData.length + 1, 0x16, ...adData]; // type 0x16 = Service Data
+  return makePacket('Command', new Uint8Array([
+    0x37, 0x20,                        // opcode 0x2037
+    adStruct.length + 4,               // param length
+    0x04,                              // advertising handle
+    0x03,                              // operation: Complete Data
+    0x00,                              // fragment preference
+    adStruct.length,                   // data length
+    ...adStruct
+  ]), { index: 10, timestamp: 5000, absTime: '2025-05-20 14:30:05.000000', relativeTime: '5.000000' });
+}
+
+function makeSoftbusAdvReportPkt(subBizBytes) {
+  const adData = [0xEE, 0xFD, ...subBizBytes, 0x00, 0x00];
+  const adStruct = [adData.length + 1, 0x16, ...adData];
+  return makePacket('Event', new Uint8Array([
+    0x3E,
+    0x20 + adStruct.length,
+    0x0D,                              // subevent: Extended Advertising Report
+    0x01,
+    0x01, 0x00,
+    0x01,
+    0x11, 0x22, 0x33, 0x44, 0x55, 0x66,
+    0x01, 0x01, 0xFF, 0xD5, 0xB7,
+    0x00, 0x00,
+    0x00,
+    0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
+    adStruct.length,
+    ...adStruct
+  ]), { index: 11, direction: 'Receive', timestamp: 6000, absTime: '2025-05-20 14:30:06.000000', relativeTime: '6.000000' });
+}
+
+function makeNonSoftbusPkt() {
+  return makePacket('Command', new Uint8Array([
+    0x37, 0x20,
+    0x0B,
+    0x04, 0x03, 0x00,
+    0x07,
+    0x03, 0xFF, 0x59, 0x00, 0x01, 0x02, 0x03
+  ]), { index: 12, timestamp: 7000, absTime: '2025-05-20 14:30:07.000000', relativeTime: '7.000000' });
+}
+
+describe('SoftBus constants', () => {
+  it('exports expected constants', () => {
+    expect(SOFTBUS_SERVICE_DATA_UUID).toBe(0xFDEE);
+    expect(SOFTBUS_COMPANY_ID).toBe(0x027D);
+    expect(SOFTBUS_SERVICE_UUID).toBe(0xFE35);
+  });
+
+  it('exports sub-type map with known entries', () => {
+    expect(SOFTBUS_SUB_TYPES['0x0605']).toBe('组网心跳');
+    expect(SOFTBUS_SUB_TYPES['0x0102']).toBe('虚连接');
+    expect(SOFTBUS_SUB_TYPES['0x0106']).toBe('碰一碰');
+    expect(Object.keys(SOFTBUS_SUB_TYPES).length).toBeGreaterThanOrEqual(9);
+  });
+});
+
+describe('SoftBus AD structure detection', () => {
+  it('detects SoftBus Service Data in Command packet', () => {
+    const pkt = makeSoftbusAdvDataPkt([0x06, 0x05]); // bytes [0x06, 0x05] → big-endian 0x0605 (组网心跳)
+    const softbusFields = pkt.decoded.fields.filter(f => f.name && f.name.includes('软总线业务'));
+    expect(softbusFields.length).toBeGreaterThan(0);
+    expect(softbusFields[0].value).toContain('组网心跳');
+  });
+
+  it('detects SoftBus Service Data in Event report', () => {
+    const pkt = makeSoftbusAdvReportPkt([0x01, 0x01]); // bytes [0x01, 0x01] → big-endian 0x0101 (靠近发现)
+    const softbusFields = pkt.decoded.fields.filter(f => f.name && f.name.includes('软总线业务'));
+    expect(softbusFields.length).toBeGreaterThan(0);
+    expect(softbusFields[0].value).toContain('靠近发现');
+  });
+
+  it('sets _softbusType in decoded parameters', () => {
+    const pkt = makeSoftbusAdvDataPkt([0x06, 0x05]);
+    expect(pkt.decoded.parameters._softbusType).toBe('组网心跳');
+  });
+
+  it('appends business name to summary', () => {
+    const pkt = makeSoftbusAdvDataPkt([0x06, 0x05]);
+    expect(pkt.summary).toContain('组网心跳');
+  });
+
+  it('handles unknown sub-type code', () => {
+    const pkt = makeSoftbusAdvDataPkt([0xAA, 0xBB]);
+    const softbusFields = pkt.decoded.fields.filter(f => f.name && f.name.includes('软总线业务'));
+    expect(softbusFields.length).toBeGreaterThan(0);
+    expect(softbusFields[0].value).toContain('0xaabb');
+  });
+
+  it('does not detect softbus in non-softbus packet', () => {
+    const pkt = makeNonSoftbusPkt();
+    const softbusFields = pkt.decoded.fields.filter(f => f.name && f.name.includes('软总线业务'));
+    expect(softbusFields.length).toBe(0);
+    expect(pkt.decoded.parameters._softbusType).toBeUndefined();
+  });
+});
+
+describe('filterSoftbus', () => {
+  it('filters softbus packets from mixed set', () => {
+    const packets = [
+      makeSoftbusAdvDataPkt([0x05, 0x06]),
+      makeNonSoftbusPkt(),
+      makeSoftbusAdvReportPkt([0x01, 0x01]),
+    ];
+    const result = filterSoftbus(packets);
+    expect(result.length).toBe(2);
+    expect(result.every(p => p.decoded.parameters._softbusType || p.decoded.fields.some(f => f.name && f.name.includes('软总线业务')))).toBe(true);
+  });
+
+  it('returns empty array for non-softbus packets', () => {
+    const packets = makeReceiverPackets();
+    const result = filterSoftbus(packets);
+    expect(result.length).toBe(0);
   });
 });

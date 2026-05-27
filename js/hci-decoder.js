@@ -991,6 +991,17 @@ function parseADStructures(data, fields) {
       // Service Data - 16-bit UUID
       const svcUuid = '0x' + (adData[0] | (adData[1] << 8)).toString(16).padStart(4, '0');
       val = 'UUID: ' + svcUuid + ' Data: ' + fmtHex(adData.slice(2));
+      // SoftBus service data (0xFDEE) - parse sub-business type
+      if ((adData[0] | (adData[1] << 8)) === 0xFDEE && adData.length >= 4) {
+        const subBiz = '0x' + ((adData[2] << 8) | adData[3]).toString(16).padStart(4, '0');
+        const bizNames = {
+          '0x0605': '组网心跳', '0x0620': 'Burst广播', '0x0405': '分布式发现',
+          '0x0101': '靠近发现', '0x0102': '虚连接', '0x0103': 'HMS NearBy',
+          '0x0104': '扫描发现', '0x0105': '分布式发现', '0x0106': '碰一碰',
+        };
+        const bizName = bizNames[subBiz] || '软总线(' + subBiz + ')';
+        fields.push(field('  AD: 软总线业务', bizName + ' (' + subBiz + ')', adData.slice(2, 4)));
+      }
     } else if (type === 0x20 && adData.length >= 4) {
       // Service Data - 32-bit UUID
       const svcUuid = '0x' + ((adData[0] | (adData[1] << 8) | (adData[2] << 16) | (adData[3] << 24)) >>> 0).toString(16).padStart(8, '0');
@@ -1012,6 +1023,10 @@ function parseADStructures(data, fields) {
       };
       const cName = companyNames[companyId] || 'Unknown';
       val = 'Company: ' + cName + ' (0x' + companyId.toString(16).padStart(4, '0') + ') Data: ' + fmtHex(adData.slice(2));
+      // SoftBus manufacturer data (0x027D)
+      if (companyId === 0x027D) {
+        fields.push(field('  AD: 软总线业务', '厂商数据 0x027D', adData.slice(0, 2)));
+      }
     }
     fields.push(field('  AD: ' + typeName, val, data.slice(off, off + 1 + len)));
     off += 1 + len;
@@ -1488,6 +1503,16 @@ export function decodePacket(packet) {
   }
   if (params['Connection Handle'] && !summary.includes('[')) {
     summary += ' [' + params['Connection Handle'] + ']';
+  }
+
+  // Detect SoftBus business type from AD structures
+  const adFields = (decoded.fields || []).filter(f => f.name && f.name.includes('AD: 软总线业务'));
+  if (adFields.length > 0) {
+    // Use the first SoftBus business field value
+    const bizVal = String(adFields[0].value);
+    const bizName = bizVal.split(' ')[0]; // e.g. "组网心跳"
+    summary += ' [' + bizName + ']';
+    params['_softbusType'] = bizName;
   }
 
   packet.summary = summary;

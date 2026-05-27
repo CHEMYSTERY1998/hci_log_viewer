@@ -20,9 +20,10 @@
 ```js
 import {
   loadHCI, loadHCIFromFile,
-  filterScan, filterAdvertise, filterAdvReport, filterPackets,
+  filterScan, filterAdvertise, filterAdvReport, filterPackets, filterSoftbus,
   getPacketDetail, packetsToJSON,
-  SCAN_OPCODES, ADV_OPCODES, ADV_REPORT_SUBEVENT
+  SCAN_OPCODES, ADV_OPCODES, ADV_REPORT_SUBEVENT,
+  SOFTBUS_SERVICE_DATA_UUID, SOFTBUS_COMPANY_ID, SOFTBUS_SERVICE_UUID, SOFTBUS_SUB_TYPES
 } from './hci-analyzer.js';
 ```
 
@@ -33,6 +34,10 @@ import {
 | `SCAN_OPCODES` | `number[]` | 扫描相关 opcode 列表（13 个），包含标准扫描和厂商自定义扫描命令 |
 | `ADV_OPCODES` | `number[]` | 广播数据 opcode 列表：`[0x2037, 0x2038]` |
 | `ADV_REPORT_SUBEVENT` | `number` | 扩展广播上报子事件码：`0x0D` |
+| `SOFTBUS_SERVICE_DATA_UUID` | `number` | 软总线 Service Data UUID：`0xFDEE` |
+| `SOFTBUS_COMPANY_ID` | `number` | 软总线 Manufacturer Data Company ID：`0x027D` |
+| `SOFTBUS_SERVICE_UUID` | `number` | 软总线 Service UUID：`0xFE35` |
+| `SOFTBUS_SUB_TYPES` | `Object` | 软总线子业务类型映射表，键为 `'0xXXXX'` 格式 |
 
 ### 函数
 
@@ -103,6 +108,17 @@ const advPkts = filterAdvertise(packets);
 
 ```js
 const reports = filterAdvReport(packets);
+```
+
+---
+
+#### `filterSoftbus(packets)`
+
+过滤出包含软总线 (SoftBus) AD 结构的 packet。匹配条件：Service Data UUID 0xFDEE、Manufacturer Data Company ID 0x027D、Service UUID 0xFE35。
+
+```js
+const softbusPkts = filterSoftbus(packets);
+// 每个 packet 的 decoded.parameters._softbusType 包含业务类型名称
 ```
 
 ---
@@ -216,6 +232,7 @@ node ble-diagnose.js [--config config.json] <日志文件1> <日志文件2>
   transmitter: { ... } | null, // 发端分析（同双文件模式的 transmitter 结构）
   correlation: { ... },       // 自关联匹配
   businessIdentifiers: { configFile, detectedFormats },
+  softbus: { ... } | null,    // 软总线分析（结构同双文件模式）
   diagnosis: {
     summary: string,
     issues: string[],
@@ -282,6 +299,20 @@ node ble-diagnose.js [--config config.json] <日志文件1> <日志文件2>
   businessIdentifiers: {
     configFile: string | null,
     detectedFormats: [{ method, value, count }]  // Service UUID / Manufacturer Data
+  },
+  softbus: {                          // 软总线分析（无软总线数据时为 null）
+    totalCount: number,               // 软总线 packet 总数
+    uniqueAddresses: string[],        // 唯一对端地址
+    firstTime: string | null,
+    lastTime: string | null,
+    subTypeDistribution: Object,      // { "组网心跳": 50, "Burst广播": 30, ... }
+    details: [{
+      index, time, relativeTime, type, direction, name, summary,
+      softbusType: string | null,     // 子业务类型名称
+      peerAddress: string,
+      adStructures: [{ type, value, raw }],
+      rssi: string | null
+    }]
   },
   diagnosis: {
     summary: string,     // 总体评估
@@ -384,6 +415,27 @@ AD 结构的字段名以 `AD:` 开头，如 `"AD: Service Data (16-bit UUID)"`�
 | `0x07` | APCF_Service_Data | Service Data 过滤 |
 | `0x08` | APCF_Transport_Discovery_Service | TDS 过滤 |
 | `0x09` | APCF_AD_Type_Filter | AD Type 过滤 |
+
+### 软总线 (SoftBus) 子业务类型
+
+当 Service Data UUID 为 `0xFDEE` 时，后续 2 字节为子业务类型：
+
+| 代码 | 名称 |
+|------|------|
+| `0x0605` | 组网心跳 |
+| `0x0620` | Burst广播 |
+| `0x0405` | 分布式发现 |
+| `0x0101` | 靠近发现 |
+| `0x0102` | 虚连接 |
+| `0x0103` | HMS NearBy |
+| `0x0104` | 扫描发现 |
+| `0x0105` | 分布式发现 |
+| `0x0106` | 碰一碰 |
+
+识别规则：
+- Service Data (AD type `0x16`)：UUID `0xFDEE`
+- Manufacturer Data (AD type `0xFF`)：Company ID `0x027D`
+- Service UUID (AD type `0x03`)：`0xFE35`
 
 ---
 

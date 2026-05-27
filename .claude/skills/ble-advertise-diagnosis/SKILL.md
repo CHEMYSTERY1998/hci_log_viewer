@@ -1,43 +1,42 @@
 ---
 name: ble-advertise-diagnosis
 description: >
-  诊断 BLE（低功耗蓝牙）广播通信问题，通过分析两个设备的 HCI 日志文件（收端和发端）。
+  诊断 BLE（低功耗蓝牙）广播通信问题，通过分析 HCI 日志文件。
   当用户提到 BLE 广播问题、蓝牙广播调试、扫描过滤器调试、广播数据未收到、HCI 日志分析、
   或者需要诊断为什么一个 BLE 设备收不到另一个设备的广播时，使用此 skill。
-  也适用于用户提供了两个 HCI/BTSnoop 日志文件并要求分析 BLE 通信的场景，
+  也适用于用户提供了 HCI/BTSnoop 日志文件并要求分析 BLE 通信的场景，
   即使用户没有明确提到"广播"或"诊断"。支持 BTSnoop (.log) 和 hcidump 文本格式。
+  支持单端日志（一个或多个文件）和双端日志（用 ::: 分隔两组文件）。
 ---
 
 # BLE 广播诊断
 
-通过分析两个 BLE 设备的 HCI 日志，诊断广播通信问题。
+通过分析 BLE 设备的 HCI 日志，诊断广播通信问题。支持单端和双端两种模式。
 
 ## 工作原理
 
 使用内置的 Node.js 分析脚本：
-1. 解析两个 HCI 日志文件（BTSnoop 或 hcidump 格式）
-2. 自动识别哪个是收端、哪个是发端
-3. 执行结构化诊断分析
+1. 解析 HCI 日志文件（BTSnoop 或 hcidump 格式），同端多文件自动合并排序
+2. 单端模式：自动识别设备的收发角色，分析完整行为
+3. 双端模式：自动识别收端/发端，进行跨设备关联和时间同步
 4. 输出 JSON 报告供解读
 
 ## 执行步骤
 
 ### 第一步：运行分析脚本
 
-支持单文件和双文件两种模式：
-
 ```bash
-# 单文件分析（分析该设备的收发行为）
-node <skill-dir>/scripts/ble-diagnose.js "<日志文件>"
+# 单端分析（一个或多个文件）
+node <skill-dir>/scripts/ble-diagnose.js <文件1> [文件2 ...]
 
-# 双文件分析（自动识别收端/发端，进行跨设备关联）
-node <skill-dir>/scripts/ble-diagnose.js "<日志文件1>" "<日志文件2>"
+# 双端分析（用 ::: 分隔两端的文件）
+node <skill-dir>/scripts/ble-diagnose.js <收端文件...> ::: <发端文件...>
 ```
 
-- 单文件模式：分析该设备的收端行为（扫描配置、广播上报）和发端行为（广播数据、启停时间），并进行自关联匹配
-- 双文件模式：文件顺序不影响结果，脚本会自动识别角色
-
-需要 Node.js 14+ 支持 ES module。
+- **单端模式**：传入一个或多个文件，所有文件合并为同一设备的时间线，分析收端行为（扫描配置、广播上报）和发端行为（广播数据、启停时间）
+- **双端模式**：用 `:::` 分隔两组文件，每组可包含多个文件。脚本自动识别哪组是收端、哪组是发端
+- 文件顺序不影响结果
+- 需要 Node.js 14+ 支持 ES module
 
 如果脚本执行失败：
 - 确认文件是有效的 BTSnoop 或 hcidump 格式
@@ -49,41 +48,68 @@ node <skill-dir>/scripts/ble-diagnose.js "<日志文件1>" "<日志文件2>"
 #### 判断分析模式
 
 检查 JSON 中的 `mode` 字段：
-- `"single"` — 单文件分析模式
-- `"dual"` — 双文件分析模式
+- `"single-side"` — 单端分析模式（一端设备，可能多个文件）
+- `"dual-side"` — 双端分析模式（两端设备，跨设备关联）
 
-#### 单文件模式解读
+#### 单端模式解读
 
-单文件模式下，JSON 包含：
-
-- `role`：设备角色 — `"receiver"`（仅收端）、`"transmitter"`（仅发端）、`"dual"`（同时收发）、`"unknown"`
-- `hasReceiverBehavior` / `hasTransmitterBehavior`：是否包含收端/发端行为
-- `receiver`：收端分析（如果 `hasReceiverBehavior` 为 true），包含 APCF 配置、扫描启停、广播上报、间隙分析
-- `transmitter`：发端分析（如果 `hasTransmitterBehavior` 为 true），包含广播数据、扫描响应数据、启停时间线
-- `correlation`：自关联匹配（如果设备同时收发，匹配自身发送和接收的数据）
-- `connectionEvents`：连接建立事件（用于后续手动对齐双端时间）
-- `diagnosis`：诊断总结，issues 为严重问题，warnings 为警告
+```js
+{
+  mode: "single-side",
+  role: "receiver" | "transmitter" | "dual" | "unknown",
+  roleEvidence: string,
+  hasReceiverBehavior: boolean,
+  hasTransmitterBehavior: boolean,
+  files: [{ path, packetCount, format, timeRange }],  // 合并的文件列表
+  packetCount: number,    // 合并后的总包数
+  format: string,
+  timeRange: { start, end, durationMs },
+  connectionEvents: [...],
+  receiver: { ... } | null,
+  transmitter: { ... } | null,
+  correlation: { ... },
+  businessIdentifiers: { ... },
+  diagnosis: { summary, issues, warnings }
+}
+```
 
 呈现时：
-1. 说明设备的角色（收端/发端/同时收发）
-2. 如果有收端行为，展示扫描配置和收到的广播报告（地址、RSSI、AD 结构、时间间隙）
-3. 如果有发端行为，展示广播数据内容和启停时间
+1. 说明设备的角色（收端/发端/同时收发），列出合并了哪些文件
+2. 如果有收端行为，展示扫描配置（APCF 过滤器、扫描启停）和收到的广播报告（地址、RSSI、AD 结构、时间间隙）
+3. 如果有发端行为，展示广播数据内容和启停时间线
 4. 如果同时收发，展示自关联匹配结果
 5. 给出诊断结论和建议
 
-#### 双文件模式解读
+#### 双端模式解读
 
 ##### 角色识别
-说明哪个文件是收端、哪个是发端，引用 `roleAssignment.evidence` 中的证据。评分规则：Extended Advertising Report 和 APCF/扫描命令得分归入收端；广播数据和广播启用命令得分归入发端。
+`roleAssignment` 说明哪组是收端、哪组是发端：
+- `receiver` / `transmitter`：值为 `"sideA"` 或 `"sideB"`
+- `receiverFiles` / `transmitterFiles`：每组的文件路径列表
+- `confidence`：识别置信度
+- `evidence`：评分依据
 
-#### 时间同步
+##### 时间同步
 如果 `timeSync.connections` 有数据：
 - 说明双端时钟偏移量（`clockOffsetMs`）
 - 列出用于匹配的连接事件（连接句柄、对端地址、双端时间戳）
 
 如果 `timeSync.method` 为 `"none"`，说明未找到共享连接事件，时间关联仅为近似。
 
-#### 发端分析
+##### 收端分析
+展示 `receiver` 的扫描配置和广播报告：
+
+- **APCF 过滤器配置**：如果 `apcfEnabled` 为 true，描述过滤器设置（特征选择、RSSI 阈值、投递模式、过滤逻辑）
+- **扫描启停时间线**：展示扫描开始和停止的时间
+- **广播报告**：总数量、唯一的对端地址、首次/末次报告时间
+- **间隙分析**：突出显示连续报告之间超过 5 秒的间隔
+
+如果没有收到报告（`totalCount === 0`），诊断原因：
+- 广播期间是否启用了扫描？
+- APCF 过滤器是否匹配发端的广播数据？
+- 是否启动了扫描？
+
+##### 发端分析
 用表格展示 `transmitter.advertisingConfiguration` 的发现：
 
 - **广播数据**：列出所有 LE_Set_Extended_Advertising_Data 命令，包含 handle、操作类型、AD 结构
@@ -96,31 +122,28 @@ node <skill-dir>/scripts/ble-diagnose.js "<日志文件1>" "<日志文件2>"
 - 启用后很快停止
 - 完全没有发送广播数据
 
-#### 收端分析
-展示扫描配置和接收到的广播报告：
-
-- **APCF 过滤器配置**：如果 `apcfEnabled` 为 true，描述过滤器设置（特征选择、RSSI 阈值、投递模式、过滤逻辑）
-- **扫描启停时间线**：展示扫描开始和停止的时间
-- **广播报告**：总数量、唯一的对端地址、首次/末次报告时间
-- **间隙分析**：突出显示连续报告之间超过 5 秒的间隔
-
-如果没有收到报告（`totalCount === 0`），诊断原因：
-- 广播期间是否启用了扫描？
-- APCF 过滤器是否匹配发端的广播数据？
-- 是否启动了扫描？
-
-#### 跨设备关联
+##### 跨设备关联
 展示 `correlation.dataMatch` 的匹配结果：
-- 每个匹配项：发端发送了什么、收端收到了什么、匹配方式（原始数据或业务标识）、时间延迟
+- 每个匹配项：发端发送了什么、收端收到了什么、匹配方式、时间延迟
 - 突出 `timingGaps`
-- 标记未匹配的数据：发端数据从未被收到，或收端报告找不到对应的发端数据
+- 标记未匹配的数据
 
-#### 诊断总结
+##### 诊断总结
 展示 `diagnosis` 部分：
 - 总体评估（`summary`）
 - 严重问题（`issues`）
 - 警告信息（`warnings`）
 - 提供可操作的建议
+
+##### 软总线 (SoftBus) 分析
+如果 JSON 中包含 `softbus` 字段（非 null），展示软总线业务分析：
+
+- **概览**：软总线 packet 总数、时间范围、唯一对端地址
+- **业务类型分布**：用表格展示 `subTypeDistribution`，列出每种子业务类型（组网心跳、Burst广播、分布式发现、靠近发现、虚连接、HMS NearBy、扫描发现、碰一碰）的数量
+- **收发对比**（双端模式）：对比收端和发端的软总线 packet 分布
+- **详细列表**：选择有代表性的 packet 展示（索引、时间、业务类型、对端地址、RSSI）
+
+如果无软总线数据（`softbus` 为 null），可跳过此部分。
 
 ### 第三步：向用户呈现结果
 
@@ -130,8 +153,6 @@ node <skill-dir>/scripts/ble-diagnose.js "<日志文件1>" "<日志文件2>"
 - 使用简体中文撰写分析
 
 ## 诊断逻辑参考
-
-脚本使用以下诊断决策树：
 
 **发端：**
 1. 设备是否发送了广播数据？→ 检查 opcode 0x2037/0x2038
@@ -164,12 +185,4 @@ node <skill-dir>/scripts/ble-diagnose.js "<日志文件1>" "<日志文件2>"
 
 ## 参考文档
 
-如需了解封装接口的详细用法、数据结构定义或扩展开发指南，阅读 `references/api.md`，内容包括：
-
-- `hci-analyzer.js` 全部导出函数的参数和返回值说明
-- `ble-diagnose.js` CLI 接口和 JSON 输出结构
-- Packet、Field 等核心数据结构说明
-- 关键 opcode 和 LE Meta 子事件码对照表
-- APCF 子命令码对照表
-- 业务格式扩展指南（配置文件格式）
-- Node.js 和浏览器中的独立使用示例
+如需了解封装接口的详细用法、数据结构定义或扩展开发指南，阅读 `references/api.md`。

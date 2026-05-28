@@ -40,7 +40,7 @@ export const SOFTBUS_SUB_TYPES = {
   '0x0104': '扫描发现',
   '0x0105': '分布式发现',
   '0x0106': '碰一碰',
-  '0x0115': '事件广播',
+  '0x0015': '事件广播',
 };
 
 export const NAME_OPCODES = [

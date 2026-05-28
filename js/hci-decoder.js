@@ -641,6 +641,8 @@ function decodeEvent(data) {
         result.opcode = opcode;
         result.ogf = ogf;
         result.ocf = ocf;
+        parameters['_cmdCompleteName'] = cmdName;
+        parameters['_cmdCompleteStatus'] = fmtStatus(params[3]);
 
         // Decode known return parameters
         if (cmdKey === '1009' && params.length >= 10) { // Read BD_ADDR
@@ -675,6 +677,8 @@ function decodeEvent(data) {
         result.opcode = opcode;
         result.ogf = ogf;
         result.ocf = ocf;
+        parameters['_cmdStatusName'] = cmdName;
+        parameters['_cmdStatusValue'] = fmtStatus(params[0]);
       }
       break;
 
@@ -1480,6 +1484,7 @@ function decodeAPCF(params, fields, parameters) {
       if (sp.length > 0) {
         fields.push(field('APCF Subcommand Data', fmtHex(sp), sp));
       }
+      parameters._apcfSummary = subName;
       break;
   }
 }
@@ -1499,6 +1504,20 @@ export function decodePacket(packet) {
 
   let summary = decoded.name;
   const params = decoded.parameters || {};
+
+  // Command_Complete: show which command and its status
+  if (params['_cmdCompleteName']) {
+    summary = 'Command_Complete: ' + params['_cmdCompleteName'] + ' → ' + params['_cmdCompleteStatus'];
+    delete params['_cmdCompleteName'];
+    delete params['_cmdCompleteStatus'];
+  }
+  // Command_Status: show which command and its status
+  if (params['_cmdStatusName']) {
+    summary = 'Command_Status: ' + params['_cmdStatusName'] + ' → ' + params['_cmdStatusValue'];
+    delete params['_cmdStatusName'];
+    delete params['_cmdStatusValue'];
+  }
+
   const addrKeys = ['BD_ADDR', 'Peer Address', 'Address', 'Remote Address'];
   for (const key of addrKeys) {
     if (params[key]) { summary += ' [' + params[key] + ']'; break; }

@@ -39,12 +39,14 @@ description: >
 
 ### 第一步：运行分析脚本
 
+**重要：文件路径必须使用绝对路径。** 如果用户提供了相对路径或仅文件名，先使用 `realpath` 或 `resolve` 转换为绝对路径再传入脚本。
+
 ```bash
 # 单端分析（一个或多个文件）
-node <skill-dir>/scripts/ble-diagnose.js <文件1> [文件2 ...]
+node <skill-dir>/scripts/ble-diagnose.js /absolute/path/to/file1.log [file2.log ...]
 
 # 双端分析（用 ::: 分隔两端的文件）
-node <skill-dir>/scripts/ble-diagnose.js <收端文件...> ::: <发端文件...>
+node <skill-dir>/scripts/ble-diagnose.js /path/to/rx1.log [rx2.log ...] ::: /path/to/tx1.log [tx2.log ...]
 ```
 
 - **单端模式**：传入一个或多个文件，所有文件合并为同一设备的时间线，分析收端行为（扫描配置、广播上报）和发端行为（广播数据、启停时间）
@@ -53,6 +55,7 @@ node <skill-dir>/scripts/ble-diagnose.js <收端文件...> ::: <发端文件...>
 - 需要 Node.js 14+ 支持 ES module
 
 如果脚本执行失败：
+- **ENOENT 错误**：文件路径不是绝对路径，或文件不存在。用 `ls` 确认文件实际位置后重试
 - 确认文件是有效的 BTSnoop 或 hcidump 格式
 - 确认文件未损坏或为空
 - 向用户报告错误信息
@@ -197,6 +200,38 @@ node <skill-dir>/scripts/ble-diagnose.js <收端文件...> ::: <发端文件...>
    - 消失时间与 APCF 操作无明显关联 → 对端行为变化
 
 **最终判断**：如果数据指向"对端停发"，必须向用户明确说明这是**基于单端日志的推断**，建议用双端日志做最终确认。
+
+**特定时间段深度分析：**
+
+当用户询问某个具体时间点的问题（如"15:48:07 收不到广播"）时，脚本输出的 JSON 已包含全量数据，需要在此基础上做时间窗口过滤。使用以下 node 内联脚本模式从 JSON 中提取特定时段的详情：
+
+```bash
+# 从脚本输出中过滤特定时间窗口的分布式发现广播
+node <skill-dir>/scripts/ble-diagnose.js <日志文件> | node -e "
+const c=[];process.stdin.on('data',d=>c.push(d));
+process.stdin.on('end',()=>{
+  const r=JSON.parse(Buffer.concat(c).toString());
+  // 示例：过滤15:48前后的分布式发现广播
+  const disc=r.softbus.details.filter(d=>d.softbusType==='分布式发现');
+  const around=disc.filter(d=>d.time>='2026-05-27 15:47:00' && d.time<='2026-05-27 15:49:00');
+  // 按地址统计
+  const byAddr={};
+  around.forEach(d=>{byAddr[d.peerAddress]=(byAddr[d.peerAddress]||0)+1;});
+  console.log('时间窗口内分布式发现:', around.length, '条');
+  console.log('地址分布:', JSON.stringify(byAddr));
+  // 按秒统计
+  const bySec={};
+  around.forEach(d=>{const s=d.time?.substring(11,19)||'?';bySec[s]=(bySec[s]||0)+1;});
+  console.log('每秒统计:', JSON.stringify(bySec));
+});"
+```
+
+可按需修改过滤条件：
+- 按业务类型过滤：`d.softbusType === '组网心跳'`
+- 按地址过滤：`d.peerAddress === '6A:83:03:20:86:37'`
+- 按时间范围过滤：调整 `d.time` 的比较范围
+- 查看 APCF 过滤器时间线：`r.receiver.scanConfiguration.filters.filter(f=>f.time>='...' && f.time<='...')`
+- 查看接收间隙：`r.receiver.advertisingReports.gaps.filter(g=>...)`
 
 **时间同步：**
 - 通过对端地址匹配双端的 LE_Connection_Complete（subevent 0x01）或 LE_Enhanced_Connection_Complete（subevent 0x0A）事件

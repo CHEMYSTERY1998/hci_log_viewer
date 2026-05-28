@@ -156,7 +156,7 @@ node <skill-dir>/scripts/ble-diagnose.js /path/to/rx1.log [rx2.log ...] ::: /pat
 如果 JSON 中包含 `softbus` 字段（非 null），展示软总线业务分析：
 
 - **概览**：软总线 packet 总数、时间范围、唯一对端地址
-- **业务类型分布**：用表格展示 `subTypeDistribution`，列出每种子业务类型（组网心跳、Burst广播、分布式发现、靠近发现、虚连接、HMS NearBy、扫描发现、碰一碰）的数量
+- **业务类型分布**：用表格展示 `subTypeDistribution`，列出每种子业务类型（组网心跳、Burst广播、分布式发现、靠近发现、虚连接、HMS NearBy、扫描发现、碰一碰、事件广播）的数量
 - **收发对比**（双端模式）：对比收端和发端的软总线 packet 分布
 - **详细列表**：选择有代表性的 packet 展示（索引、时间、业务类型、对端地址、RSSI）
 

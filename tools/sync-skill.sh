@@ -5,7 +5,7 @@
 
 set -e
 
-SKILL_DIR=".claude/skills/ble-advertise-diagnosis"
+SKILL_DIR=".claude/skills/hci-diagnosis"
 SCRIPTS_DIR="$SKILL_DIR/scripts"
 REFS_DIR="$SKILL_DIR/references"
 

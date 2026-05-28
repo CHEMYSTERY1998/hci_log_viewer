@@ -1,5 +1,5 @@
 ---
-name: ble-advertise-diagnosis
+name: hci-diagnosis
 description: >
   诊断 BLE（低功耗蓝牙）广播通信问题，通过分析 HCI 日志文件。
   当用户提到 BLE 广播问题、蓝牙广播调试、扫描过滤器调试、广播数据未收到、HCI 日志分析、

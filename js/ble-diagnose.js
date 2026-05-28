@@ -161,20 +161,25 @@ function analyzeReceiver(packets) {
 
   // Scan configuration
   const scanPkts = filterScan(packets);
-  const apcfPkts = filterPackets(packets, { opcodes: [0xFD57] });
+  const apcfPkts = filterPackets(packets, { opcodes: [0xFD57], type: 'Command' });
   const scanEnablePkts = filterPackets(packets, { opcodes: [0x200B, 0x2031] });
+
+  // Also check vendor-specific scan enable opcodes
+  if (scanEnablePkts.length === 0) {
+    const vendorScanEnable = filterPackets(packets, { opcodes: [0xFC67, 0xFC77, 0xFCAC, 0xFC90], type: 'Command' });
+    vendorScanEnable.forEach(function(pkt) { scanEnablePkts.push(pkt); });
+  }
 
   // APCF analysis
   if (apcfPkts.length > 0) {
     result.scanConfiguration.apcfEnabled = true;
     apcfPkts.forEach(function(pkt) {
       const params = pkt.decoded.parameters || {};
-      const summary = params._apcfSummary || '';
       result.scanConfiguration.filters.push({
         index: pkt.index,
         time: pkt.absTime,
         opcode: '0x' + (pkt.decoded.opcode || 0).toString(16).padStart(4, '0'),
-        summary: summary,
+        summary: pkt.summary || '',
         parameters: Object.assign({}, params)
       });
     });
@@ -220,6 +225,19 @@ function analyzeReceiver(packets) {
   const allReports = reports.concat(legacyReports);
 
   result.advertisingReports.totalCount = allReports.length;
+
+  // If no scan enable found but reports exist, infer scan was active before logging
+  if (scanEnablePkts.length === 0 && result.advertisingReports.totalCount > 0
+      && result.scanConfiguration.scanEnableEvents.length === 0) {
+    result.scanConfiguration.scanEnableEvents.push({
+      index: 0,
+      time: null,
+      opcode: 'inferred',
+      name: '扫描在日志开始前已启用',
+      enabled: true,
+      note: '未找到标准扫描启用命令，但存在广播上报，推断扫描在日志开始前已启用'
+    });
+  }
 
   if (allReports.length > 0) {
     const addresses = new Set();

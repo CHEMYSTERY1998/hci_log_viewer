@@ -999,6 +999,7 @@ function parseADStructures(data, fields) {
           '0x0605': '组网心跳', '0x0620': 'Burst广播', '0x0405': '分布式发现',
           '0x0101': '靠近发现', '0x0102': '虚连接', '0x0103': 'HMS NearBy',
           '0x0104': '扫描发现', '0x0105': '分布式发现', '0x0106': '碰一碰',
+          '0x0115': '事件广播',
         };
         const bizName = bizNames[subBiz] || '软总线(' + subBiz + ')';
         fields.push(field('  AD: 软总线业务', bizName + ' (' + subBiz + ')', adData.slice(2, 4)));

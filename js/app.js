@@ -67,33 +67,35 @@ fileInput.addEventListener('change', function(e) {
   }
 });
 
-// Drag and drop
-dropZone.addEventListener('dragover', function(e) {
-  e.preventDefault();
-  dropZone.classList.add('drag-over');
+// Prevent default drag behavior on the entire document
+['dragenter', 'dragover', 'dragleave', 'drop'].forEach(function(eventName) {
+  document.addEventListener(eventName, function(e) {
+    e.preventDefault();
+    e.stopPropagation();
+  });
 });
 
+// Drop zone visual feedback
+dropZone.addEventListener('dragenter', function() {
+  dropZone.classList.add('drag-over');
+});
+dropZone.addEventListener('dragover', function() {
+  dropZone.classList.add('drag-over');
+});
 dropZone.addEventListener('dragleave', function() {
   dropZone.classList.remove('drag-over');
 });
 
-dropZone.addEventListener('drop', function(e) {
-  e.preventDefault();
-  e.stopPropagation();
+// Handle file drop on the entire document
+document.addEventListener('drop', function(e) {
   dropZone.classList.remove('drag-over');
-  if (e.dataTransfer.files.length > 0) {
-    loadMultipleFiles(Array.from(e.dataTransfer.files));
-  }
-});
-
-document.body.addEventListener('dragover', function(e) {
-  e.preventDefault();
-});
-
-document.body.addEventListener('drop', function(e) {
-  e.preventDefault();
-  if (e.dataTransfer.files.length > 0) {
-    loadMultipleFiles(Array.from(e.dataTransfer.files));
+  // Inline script may have already saved dropped files
+  var files = (window.__droppedFiles && window.__droppedFiles.length > 0)
+    ? window.__droppedFiles
+    : (e.dataTransfer ? Array.from(e.dataTransfer.files) : []);
+  window.__droppedFiles = null;
+  if (files.length > 0) {
+    loadMultipleFiles(files);
   }
 });
 

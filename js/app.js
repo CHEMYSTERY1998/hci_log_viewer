@@ -4,6 +4,38 @@ import { loadHCIFromFile } from './hci-analyzer.js';
 import { setPackets, applyFilter, getFilteredPackets } from './renderer.js';
 import { exportJSON, exportCSV } from './exporter.js';
 
+// Tauri: listen for file-open events (double-click .log file)
+async function setupTauriFileOpen() {
+  if (typeof window.__TAURI__ === 'undefined') return;
+  try {
+    const { event, fs } = window.__TAURI_CORE || window.__TAURI__;
+    await event.listen('open-file', (e) => {
+      loadFileFromPath(e.payload);
+    });
+  } catch (e) {
+    console.error('Tauri setup failed:', e);
+  }
+}
+
+async function loadFileFromPath(filePath) {
+  if (typeof window.__TAURI__ === 'undefined') return;
+  try {
+    const { fs } = window.__TAURI_CORE || window.__TAURI__;
+    const content = await fs.readFile(filePath);
+    const blob = new Blob([content]);
+    const fileName = filePath.split(/[\\/]/).pop();
+    const file = new File([blob], fileName, { type: 'application/octet-stream' });
+    await loadFile(file);
+    updateUI();
+    renderFileTabs();
+    mergeAndRender();
+  } catch (e) {
+    console.error('Failed to load file:', e);
+  }
+}
+
+setupTauriFileOpen();
+
 // DOM elements
 var fileInput = document.getElementById('file-input');
 var uploadLabel = document.getElementById('upload-label');
